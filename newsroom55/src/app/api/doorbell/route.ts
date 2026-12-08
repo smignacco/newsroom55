@@ -8,7 +8,16 @@ const headers = { "cache-control": "private, no-store" };
 
 export async function POST(req: NextRequest) {
   if (!doorbellConfig()) return new Response(null, { status: 404, headers });
-  if (req.headers.get("origin") !== req.nextUrl.origin) {
+  let origin: URL;
+  try {
+    origin = new URL(req.headers.get("origin") ?? "");
+  } catch {
+    return new Response(null, { status: 403, headers });
+  }
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (!["http:", "https:"].includes(origin.protocol) ||
+      origin.host !== (req.headers.get("host") ?? req.nextUrl.host) ||
+      (fetchSite !== null && fetchSite !== "same-origin")) {
     return new Response(null, { status: 403, headers });
   }
   if (!rateLimit("doorbell-pair", 12, 60_000)) return new Response(null, { status: 429, headers });
@@ -17,7 +26,7 @@ export async function POST(req: NextRequest) {
   const response = NextResponse.json({ paired: true }, { headers });
   response.cookies.set(DOORBELL_COOKIE, token, {
     httpOnly: true,
-    secure: req.nextUrl.protocol === "https:",
+    secure: origin.protocol === "https:",
     sameSite: "strict",
     path: "/api/doorbell",
     maxAge: 60 * 60 * 24 * 365,

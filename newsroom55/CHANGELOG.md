@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 1.0.0-ha.32
+
+- Vérifie l’origine réelle de la signalétique pour l’appairage local du Board.
+
 ## 1.0.0-ha.31
 
 - Aperçu privé de la caméra pendant 30 secondes après la sonnette Home Assistant,
