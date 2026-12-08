@@ -1,5 +1,5 @@
 name: "NEWSROOM55"
-version: "1.0.0-ha.30"
+version: "1.0.0-ha.31"
 slug: "newsroom55"
 description: "Centre de nouvelles, marchés et multivue pour Cisco Board. Configurez le mot de passe administrateur dans l’onglet Configuration — aucun fichier .env."
 stage: "experimental"
@@ -38,6 +38,9 @@ options:
   roomos_protocol: "https"
   roomos_insecure_tls: false
   newsroom_url: ""
+  doorbell_camera_entity: ""
+  doorbell_automation_entity: ""
+  doorbell_display_key: ""
 schema:
   admin_username: "str(1,64)"
   admin_password: "password(8,)"
@@ -57,3 +60,6 @@ schema:
   roomos_protocol: "list(https|http)"
   roomos_insecure_tls: "bool"
   newsroom_url: "str?"
+  doorbell_camera_entity: "str?"
+  doorbell_automation_entity: "str?"
+  doorbell_display_key: "password?"

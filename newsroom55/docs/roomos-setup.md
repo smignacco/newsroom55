@@ -131,3 +131,16 @@ Work through these on the Board Pro 55 G2 and record the result:
 | Stale after sleep | Reload; scheduler runs in the Node process, not in the Board |
 
 The owner has confirmed basic signage and video on the Board. Remaining unchecked items, especially remote standby / half-wake and long-duration playback, are not yet confirmed.
+
+### Aperçu privé de la sonnette
+
+Le module est désactivé par défaut. Dans les options de l’application Home Assistant,
+renseignez `doorbell_camera_entity`, `doorbell_automation_entity` et
+`doorbell_display_key` (64 caractères hexadécimaux aléatoires). La connexion Home
+Assistant existante doit permettre la lecture de l’automatisation et de la caméra.
+Paramétrez l’URL de signalétique de **votre écran uniquement** avec
+`#doorbell=<clé>` à la fin, sur un réseau de confiance (HTTPS recommandé).
+Ne publiez pas ce lien et n’inscrivez jamais la clé dans le dépôt. Le navigateur
+supprime le fragment de l’URL et reçoit un cookie réservé à la sonnette.
+Remplacez la clé côté serveur pour révoquer l’accès. L’image apparaît pendant
+30 secondes, sans son de la caméra et sans modifier la sélection des chaînes.

@@ -123,6 +123,23 @@ export class HomeAssistantClient implements HomeAssistantReader {
     };
   }
 
+  async getState(entityId: string) {
+    validateEntityIds([entityId]);
+    return this.request<HomeAssistantState>(`/api/states/${entityId}`);
+  }
+
+  async openCameraMjpeg(entityId: string, signal: AbortSignal) {
+    if (!/^camera\.[a-z0-9_]+$/.test(entityId)) {
+      throw new Error("Entité caméra invalide.");
+    }
+    return fetch(`${this.baseUrl}/api/camera_proxy_stream/${entityId}`, {
+      headers: { authorization: `Bearer ${this.token}` },
+      cache: "no-store",
+      redirect: "error",
+      signal,
+    });
+  }
+
   async getStates() {
     const states = await this.request<HomeAssistantState[]>("/api/states");
     if (!Array.isArray(states))

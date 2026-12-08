@@ -7,6 +7,7 @@ import type { BoardControlState } from "@/lib/control/state";
 import type { NewsStory } from "@/lib/news/aggregator";
 import type { Quote } from "@/lib/markets/provider";
 import { BroadcastHeader } from "@/components/newsroom/BroadcastHeader";
+import { useDoorbellPreview } from "@/components/newsroom/useDoorbellPreview";
 import { LiveChannel } from "@/components/newsroom/LiveChannel";
 import { RightRail } from "@/components/newsroom/RightRail";
 import { BreakingNews } from "@/components/newsroom/BreakingNews";
@@ -38,6 +39,7 @@ export function NewsroomBoard({
   initialControl: BoardControlState;
 }) {
   const [snapshot, setSnapshot] = useState(initial);
+  const doorbellEventId = useDoorbellPreview();
   const [online, setOnline] = useState(true);
   const [category, setCategory] = useState<string | null>(null);
   const [selector, setSelector] = useState(false);
@@ -278,6 +280,7 @@ export function NewsroomBoard({
     >
       <BroadcastHeader timezone={snapshot.appearance.timezone} />
       <LiveChannel
+        doorbellEventId={displaySleeping ? null : doorbellEventId}
         channels={snapshot.channels}
         selectedChannels={selectedChannels}
         audioChannelId={audioChannelId}

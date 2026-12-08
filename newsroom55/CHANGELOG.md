@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.0.0-ha.31
+
+- Aperçu privé de la caméra pendant 30 secondes après la sonnette Home Assistant,
+  dans un volet du Board autorisé, sans modifier les chaînes enregistrées.
+
 ## 1.0.0-ha.30
 
 - La tuile Giverny peut alterner avec une carte (treemap) des titres du 13F

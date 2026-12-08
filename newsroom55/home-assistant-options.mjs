@@ -32,6 +32,9 @@ export const OPTION_ENVIRONMENT = {
   roomos_protocol: "ROOMOS_PROTOCOL",
   roomos_insecure_tls: "ROOMOS_INSECURE_TLS",
   newsroom_url: "NEWSROOM_URL",
+  doorbell_camera_entity: "DOORBELL_CAMERA_ENTITY",
+  doorbell_automation_entity: "DOORBELL_AUTOMATION_ENTITY",
+  doorbell_display_key: "DOORBELL_DISPLAY_KEY",
 };
 
 export function readHomeAssistantOptions(optionsPath = OPTIONS_PATH) {

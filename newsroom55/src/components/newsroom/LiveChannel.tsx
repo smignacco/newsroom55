@@ -9,6 +9,8 @@ import {
   type PointerEvent,
 } from "react";
 import type { PublicChannel } from "@/lib/video/player";
+import { DoorbellPreview } from "@/components/newsroom/DoorbellPreview";
+import { previewSlot } from "@/lib/doorbell/window";
 import { LayoutDock } from "@/components/newsroom/LayoutDock";
 import { VolumeSlider } from "@/components/newsroom/VolumeSlider";
 import { TileContextMenu } from "@/components/newsroom/TileContextMenu";
@@ -96,6 +98,7 @@ function slotAtPoint(root: HTMLElement | null, x: number, y: number) {
 export function LiveChannel({
   channels,
   selectedChannels,
+  doorbellEventId,
   audioChannelId,
   layoutMode,
   focusChannelId,
@@ -117,6 +120,7 @@ export function LiveChannel({
 }: {
   channels: PublicChannel[];
   selectedChannels: PublicChannel[];
+  doorbellEventId?: number | null;
   audioChannelId: number | null;
   layoutMode: "grid" | "focus";
   focusChannelId: number | null;
@@ -332,6 +336,11 @@ export function LiveChannel({
     }
     openMenu(slot);
   };
+  const doorbellSlot = doorbellEventId == null ? -1 : previewSlot(
+    selectedChannels.map((channel) => channel.id),
+    audioChannelId,
+    layoutMode === "focus" ? focusChannelId : null,
+  );
   const activeChannel = selectedChannels[activeSlot] ?? null;
   const tileAudioOn = Boolean(
     activeChannel && activeChannel.id === audioChannelId && !muted,
@@ -441,6 +450,9 @@ export function LiveChannel({
                   onPointerCancel={onTilePointerCancel}
                   onClick={(event) => onTileClick(event, index)}
                 />
+                {doorbellEventId != null && index === doorbellSlot ? (
+                  <DoorbellPreview key={doorbellEventId} eventId={doorbellEventId} />
+                ) : null}
               </div>
             );
           })}
