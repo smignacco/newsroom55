@@ -74,6 +74,7 @@ export function NewsroomBoard({
     undefined,
   );
   const controlRevision = useRef(initialControl.revision);
+  const muteToggleRevision = useRef(initialControl.muteToggleRevision);
   const displayCommandRevision = useRef(initialControl.displayCommandRevision);
   const resolvingStoryId = useRef<number | null>(null);
   const stories = useRef(initial.stories);
@@ -230,8 +231,16 @@ export function NewsroomBoard({
             }
           }
         }
-        if (control.revision === controlRevision.current) return;
+        if (control.revision <= controlRevision.current) return;
+        const toggleDelta = control.muteToggleRevision - muteToggleRevision.current;
+        const onlyPhysicalMute = toggleDelta > 0 &&
+          control.revision - controlRevision.current <= toggleDelta;
         controlRevision.current = control.revision;
+        muteToggleRevision.current = control.muteToggleRevision;
+        if (onlyPhysicalMute) {
+          if (toggleDelta % 2 === 1) setMuted((muted) => !muted);
+          return;
+        }
         setSelectedChannelIds(control.channelIds);
         setAudioChannelId(control.audioChannelId);
         setLayoutMode(control.layoutMode);

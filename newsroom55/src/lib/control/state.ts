@@ -1,4 +1,6 @@
-import { getDb } from "@/lib/database";
+import { getDb, getSetting } from "@/lib/database";
+
+import { MUTE_TOGGLE_REVISION } from "./home-assistant-mute";
 
 export type BoardDisplayCommand = "reload" | "open-story" | "close-story";
 
@@ -9,6 +11,7 @@ export type BoardControlState = {
   layoutMode: "grid" | "focus";
   focusChannelId: number | null;
   muted: boolean;
+  muteToggleRevision: number;
   powerState: "active" | "standby" | "halfwake";
   displayCommand: BoardDisplayCommand | null;
   displayStoryId: number | null;
@@ -95,6 +98,7 @@ export function getBoardControlState(): BoardControlState {
       row.layout_mode === "focus" && channelIds.length > 1 ? "focus" : "grid",
     focusChannelId,
     muted: Boolean(row.muted),
+    muteToggleRevision: Number(getSetting(MUTE_TOGGLE_REVISION, "0")),
     powerState: row.power_state,
     displayCommand: row.display_command,
     displayStoryId: row.display_story_id,

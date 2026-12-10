@@ -83,6 +83,11 @@ Open `http://<DOCKER-HOST-LAN-IP>:3000/remote` on a phone on the same LAN and si
 
 The phone never receives the RoomOS password. The Next.js container sends RoomOS commands over the LAN using the `ROOMOS_*` values passed by Compose. Keep `/remote` and `/admin` LAN-only. Volume, standby, half-wake, and deactivate behavior varies with device policy and must be tested on the physical Board before relying on it.
 
+To enable the Home Assistant office button, configure `ha_board_mute_counter`
+with a dedicated restoring `counter.*` helper. Increment it on the Zigbee
+double press; do not reset it in the automation. Only player mute is changed.
+The current count is used as a baseline on first connection.
+
 ## 4. Display notes
 
 - Design target: 1920×1080 and 3840×2160 CSS pixels, plus 1366×768 adaptability.

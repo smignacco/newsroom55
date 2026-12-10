@@ -85,4 +85,31 @@ describe("board control state", () => {
     expect(regularUpdate.displayCommandRevision).toBe(commanded.displayCommandRevision);
     expect(regularUpdate.revision).toBe(commanded.revision + 1);
   });
+  it("toggles player mute once per counter increment and preserves the display", async () => {
+    const { getBoardControlState } = await import("@/lib/control/state");
+    const { reconcileMuteCounter } = await import("@/lib/control/home-assistant-mute");
+    const entity = "counter.newsroom55_test";
+    const before = getBoardControlState();
+    reconcileMuteCounter(entity, "10");
+    expect(getBoardControlState()).toEqual(before);
+    reconcileMuteCounter(entity, "11");
+    const first = getBoardControlState();
+    expect(first).toMatchObject({
+      channelIds: before.channelIds, audioChannelId: before.audioChannelId,
+      layoutMode: before.layoutMode, focusChannelId: before.focusChannelId,
+      powerState: before.powerState, muted: !before.muted,
+      revision: before.revision + 1, muteToggleRevision: before.muteToggleRevision + 1,
+    });
+    for (const value of ["11", "unavailable", "x"]) reconcileMuteCounter(entity, value);
+    expect(getBoardControlState()).toEqual(first);
+    reconcileMuteCounter(entity, "13");
+    expect(getBoardControlState()).toMatchObject({
+      muted: first.muted, muteToggleRevision: first.muteToggleRevision + 2,
+    });
+    reconcileMuteCounter(entity, "0");
+    expect(getBoardControlState().muted).toBe(first.muted);
+    reconcileMuteCounter(entity, "1");
+    expect(getBoardControlState().muted).toBe(before.muted);
+  });
+
 });

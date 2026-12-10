@@ -24,6 +24,7 @@ export const OPTION_ENVIRONMENT = {
   twelve_data_max_symbols: "TWELVE_DATA_MAX_SYMBOLS",
   ha_base_url: "HA_BASE_URL",
   ha_token: "HA_TOKEN",
+  ha_board_mute_counter: "HA_BOARD_MUTE_COUNTER",
   ha_sync_interval_seconds: "HA_SYNC_INTERVAL_SECONDS",
   activity_pulse_enabled: "ACTIVITY_PULSE_ENABLED",
   roomos_device_ip: "ROOMOS_DEVICE_IP",
