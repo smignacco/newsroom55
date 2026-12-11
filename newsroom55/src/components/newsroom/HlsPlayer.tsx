@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Hls from "hls.js";
 import type { PublicChannel } from "@/lib/video/player";
 import { hlsBufferProfile } from "@/lib/video/buffer-profile";
+import { HLS_HEALTH_CHECK_MS, hlsReconnectDelay, trackHlsProgress } from "@/lib/video/reconnect";
 
 export type PlaybackState = "idle" | "loading" | "playing" | "error";
 
@@ -21,169 +22,185 @@ export function HlsPlayer({
   onState: (state: PlaybackState, message?: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const resumeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     video.muted = muted;
     video.volume = Math.min(1, Math.max(0, volume));
-    if (!muted) void video.play().catch(() => onState("error", "Touchez l’écran pour autoriser l’audio."));
-  }, [muted, onState, volume]);
+    resumeRef.current?.();
+  }, [muted, volume]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    let cancelled = false;
-    let hls: Hls | null = null;
-    let networkRetries = 0;
-    let mediaRetries = 0;
-    let nativeRetries = 0;
-    let usingNativeHls = false;
-    const timers = new Set<ReturnType<typeof setTimeout>>();
-    const controller = new AbortController();
+    let stopped = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+    let current: { cleanup: () => void } | undefined;
     const profile = hlsBufferProfile(concurrentStreams);
+    const nativeHls = Boolean(video.canPlayType("application/vnd.apple.mpegurl"));
+    if (!nativeHls && !Hls.isSupported()) {
+      onState("error", "Ce navigateur ne prend pas en charge la lecture HLS.");
+      return;
+    }
 
-    const schedule = (callback: () => void, delay: number) => {
-      const timer = setTimeout(() => {
-        timers.delete(timer);
-        if (!cancelled) callback();
-      }, delay);
-      timers.add(timer);
-    };
+    function start() {
+      if (stopped || !video) return;
+      const controller = new AbortController();
+      const progress = trackHlsProgress(video.currentTime, performance.now());
+      let hls: Hls | undefined;
+      let attached = false;
+      let active = true;
+      let blocked = false;
+      let playPending = false;
+      let showingPlayback = false;
 
-    const fail = (message: string) => {
-      if (!cancelled) onState("error", message);
-    };
-    const play = async () => {
-      try {
-        await video.play();
-      } catch {
-        fail("Lecture automatique bloquée. Touchez « Audio actif », puis réessayez.");
+      function retry() {
+        if (!active || stopped) return;
+        cleanup();
+        failures += 1;
+        onState("loading", "Signal interrompu. Reconnexion automatique…");
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = undefined;
+          start();
+        }, hlsReconnectDelay(failures, channel.id));
       }
-    };
-    const start = async () => {
-      onState("loading");
-      try {
-        let playbackUrl = "";
-        let lastError = "Flux HLS indisponible";
-        for (let attempt = 0; attempt < 3 && !playbackUrl; attempt += 1) {
+
+      const play = async () => {
+        if (!video || !active || !attached || playPending || !video.paused) return;
+        playPending = true;
+        try {
+          await video.play();
+        } catch (error) {
+          if (!active) return;
+          if (error instanceof Error && error.name === "NotAllowedError") {
+            blocked = true;
+            onState("error", "Lecture automatique bloquée. Touchez l’écran pour autoriser la lecture.");
+          } else if (!(error instanceof Error && error.name === "AbortError")) {
+            retry();
+          }
+        } finally {
+          playPending = false;
+        }
+      };
+
+      const resume = () => {
+        // Audio controls can retry an autoplay prompt, but must not rebuild HLS.
+        if (blocked) void play();
+      };
+      resumeRef.current = resume;
+
+      const showPlaying = () => {
+        if (!active || showingPlayback) return;
+        showingPlayback = true;
+        onState("playing");
+      };
+      const onWaiting = () => {
+        if (!active || blocked || !showingPlayback) return;
+        showingPlayback = false;
+        onState("loading");
+      };
+      const onPlaying = () => {
+        if (!active || !attached) return;
+        blocked = false;
+        showPlaying();
+      };
+      const onVisible = () => {
+        if (active && video) progress(video.currentTime, performance.now(), false);
+      };
+      const check = setInterval(() => {
+        if (!active || !video) return;
+        const health = progress(video.currentTime, performance.now(), !document.hidden && !blocked);
+        if (health.advanced && attached && !video.paused) {
+          failures = 0;
+          showPlaying();
+        }
+        if (health.expired) retry();
+      }, HLS_HEALTH_CHECK_MS);
+
+      function cleanup() {
+        if (!active || !video) return;
+        active = false;
+        controller.abort();
+        clearInterval(check);
+        document.removeEventListener("visibilitychange", onVisible);
+        document.removeEventListener("pointerdown", resume, true);
+        video.removeEventListener("playing", onPlaying);
+        video.removeEventListener("waiting", onWaiting);
+        video.removeEventListener("loadedmetadata", play);
+        video.removeEventListener("error", retry);
+        video.removeEventListener("ended", retry);
+        if (resumeRef.current === resume) resumeRef.current = null;
+        hls?.destroy();
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      }
+
+      video.addEventListener("playing", onPlaying);
+      video.addEventListener("waiting", onWaiting);
+      video.addEventListener("error", retry);
+      video.addEventListener("ended", retry);
+      document.addEventListener("visibilitychange", onVisible);
+      document.addEventListener("pointerdown", resume, true);
+      current = { cleanup };
+
+      void (async () => {
+        try {
+          // Reacquire the signed URL on every attempt, including after expiry.
           const response = await fetch(`/api/video/channels/${channel.id}`, {
             cache: "no-store",
             signal: controller.signal,
           });
-          const data = (await response.json().catch(() => ({}))) as {
-            playbackUrl?: string;
-            error?: string;
-          };
-          if (response.ok && data.playbackUrl) playbackUrl = data.playbackUrl;
-          else lastError = data.error || `Flux HLS indisponible (${response.status})`;
-          if (!playbackUrl && attempt < 2) {
-            await new Promise((resolve) => setTimeout(resolve, 750 * (attempt + 1)));
+          const data = (await response.json()) as { playbackUrl?: string };
+          if (!active) return;
+          if (!response.ok || !data.playbackUrl) {
+            retry();
+            return;
           }
-        }
-        if (!playbackUrl) throw new Error(lastError);
-        if (cancelled) return;
-
-        if (video.canPlayType("application/vnd.apple.mpegurl")) {
-          usingNativeHls = true;
-          video.src = playbackUrl;
-          video.addEventListener(
-            "loadedmetadata",
-            () => {
-              void play();
-            },
-            { once: true },
-          );
-          return;
-        }
-        if (!Hls.isSupported()) throw new Error("Ce navigateur ne prend en charge ni HLS natif ni Media Source.");
-
-        hls = new Hls({
-          enableWorker: true,
-          enableWebVTT: false,
-          enableIMSC1: false,
-          enableCEA708Captions: false,
-          renderTextTracksNatively: false,
-          lowLatencyMode: false,
-          backBufferLength: profile.backSeconds,
-          maxBufferLength: profile.forwardSeconds,
-          maxMaxBufferLength: profile.maximumSeconds,
-          maxBufferSize: profile.maximumBytes,
-          liveSyncDurationCount: 4,
-          liveMaxLatencyDurationCount: 12,
-          maxBufferHole: 0.5,
-        });
-        hls.loadSource(playbackUrl);
-        hls.attachMedia(video);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          void play();
-        });
-        hls.on(Hls.Events.ERROR, (_event, details) => {
-          if (!details.fatal) return;
-          if (details.type === Hls.ErrorTypes.NETWORK_ERROR) {
-            if (networkRetries < 5) {
-              const delay = 1000 * 2 ** networkRetries;
-              networkRetries += 1;
-              onState("loading", `Reconnexion au flux (${networkRetries}/5)…`);
-              schedule(() => hls?.startLoad(-1), delay);
-              return;
-            }
-            fail("Le flux ne répond plus après cinq tentatives.");
-          } else if (details.type === Hls.ErrorTypes.MEDIA_ERROR) {
-            if (mediaRetries < 3) {
-              mediaRetries += 1;
-              onState("loading", `Récupération du décodage (${mediaRetries}/3)…`);
-              hls?.recoverMediaError();
-              return;
-            }
-            fail("Le décodage du flux n’a pas pu être récupéré.");
-          } else {
-            fail("La lecture HLS a échoué.");
+          attached = true;
+          if (nativeHls) {
+            video.addEventListener("loadedmetadata", play, { once: true });
+            video.src = data.playbackUrl;
+            return;
           }
-          hls?.destroy();
-          hls = null;
-        });
-      } catch (error) {
-        fail(error instanceof Error ? error.message : "Impossible de démarrer le flux.");
-      }
-    };
 
-    const onPlaying = () => {
-      networkRetries = 0;
-      mediaRetries = 0;
-      nativeRetries = 0;
-      onState("playing");
-    };
-    const onWaiting = () => onState("loading");
-    const onVideoError = () => {
-      if (!usingNativeHls && hls) return;
-      if (usingNativeHls && nativeRetries < 3) {
-        nativeRetries += 1;
-        onState("loading", `Reconnexion native (${nativeRetries}/3)…`);
-        schedule(() => {
-          video.load();
-          void play();
-        }, 1000 * 2 ** (nativeRetries - 1));
-        return;
-      }
-      fail("Le navigateur n’a pas pu décoder ce flux.");
-    };
-    video.addEventListener("playing", onPlaying);
-    video.addEventListener("waiting", onWaiting);
-    video.addEventListener("error", onVideoError);
-    void start();
+          hls = new Hls({
+            enableWorker: true,
+            enableWebVTT: false,
+            enableIMSC1: false,
+            enableCEA708Captions: false,
+            renderTextTracksNatively: false,
+            lowLatencyMode: false,
+            backBufferLength: profile.backSeconds,
+            maxBufferLength: profile.forwardSeconds,
+            maxMaxBufferLength: profile.maximumSeconds,
+            maxBufferSize: profile.maximumBytes,
+            liveSyncDurationCount: 4,
+            liveMaxLatencyDurationCount: 12,
+            maxBufferHole: 0.5,
+          });
+          hls.on(Hls.Events.MANIFEST_PARSED, () => void play());
+          hls.on(Hls.Events.ERROR, (_event, details) => {
+            if (details.fatal) retry();
+          });
+          hls.loadSource(data.playbackUrl);
+          if (active) hls.attachMedia(video);
+        } catch {
+          if (active) retry();
+        }
+      })();
+    }
+
+    onState("loading");
+    start();
 
     return () => {
-      cancelled = true;
-      controller.abort();
-      for (const timer of timers) clearTimeout(timer);
-      hls?.destroy();
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      video.removeEventListener("playing", onPlaying);
-      video.removeEventListener("waiting", onWaiting);
-      video.removeEventListener("error", onVideoError);
+      stopped = true;
+      if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
+      current?.cleanup();
       onState("idle");
     };
   }, [channel.id, concurrentStreams, onState]);

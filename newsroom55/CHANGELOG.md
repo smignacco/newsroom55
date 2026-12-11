@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.34
+
+- Relance automatiquement la chaîne dont le flux s’interrompt ou n’avance
+  plus, avec un nouveau lien de lecture et des tentatives espacées.
+  Les autres tuiles, l’audio et la disposition restent inchangés.
+
 ## 1.0.0-ha.32
 
 - Vérifie l’origine réelle de la signalétique pour l’appairage local du Board.
