@@ -1,5 +1,5 @@
 name: "NEWSROOM55"
-version: "1.0.0-ha.35"
+version: "1.0.0-ha.36"
 slug: "newsroom55"
 description: "Centre de nouvelles, marchés et multivue pour Cisco Board. Configurez le mot de passe administrateur dans l’onglet Configuration — aucun fichier .env."
 stage: "experimental"
@@ -11,14 +11,17 @@ arch:
   - amd64
 ports:
   "3000/tcp": 3000
+  "3080/tcp": 3080
 ports_description:
   "3000/tcp": "Interface NEWSROOM55"
+  "3080/tcp": "Vue télé en lecture seule (réseau privé)"
 webui: "http://[HOST]:[PORT:3000]/"
 watchdog: "http://[HOST]:[PORT:3000]/api/health"
 backup: "cold"
 environment:
   HOSTNAME: "0.0.0.0"
   PORT: "3000"
+  NEWSROOM_TV_PORT: "3080"
   DATA_DIR: "/data"
 options:
   admin_username: "admin"

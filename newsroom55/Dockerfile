@@ -40,10 +40,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends wget curl ca-ce
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
-COPY home-assistant-entrypoint.mjs home-assistant-options.mjs ./
+COPY home-assistant-entrypoint.mjs home-assistant-options.mjs tv-gateway.mjs tv-listener.mjs ./
 RUN mkdir -p /app/data && chown -R newsroom:newsroom /app
 USER root
-EXPOSE 3000
+EXPOSE 3000 3080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
 CMD ["node", "home-assistant-entrypoint.mjs"]

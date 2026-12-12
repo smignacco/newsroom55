@@ -1,7 +1,6 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { pathToFileURL } from "node:url";
 
 const HEADERS = {
   "x-content-type-options": "nosniff",
@@ -11,7 +10,8 @@ const HEADERS = {
 
 export function destination(requestTarget) {
   if (!requestTarget?.startsWith("/") || requestTarget.startsWith("//")) return null;
-  const target = new URL(requestTarget, "http://gateway.invalid");
+  let target;
+  try { target = new URL(requestTarget, "http://gateway.invalid"); } catch { return null; }
   if (target.origin !== "http://gateway.invalid") return null;
   const path = target.pathname;
   if ((path === "/" || path === "/chalet" || path === "/chalet/") && !target.search) return "/chalet";
@@ -28,7 +28,7 @@ export function destination(requestTarget) {
   return null;
 }
 
-export function makeGateway(upstream = "http://homeassistant:3000") {
+export function makeGateway(upstream) {
   return createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, {...HEADERS, "content-type":"text/plain; charset=utf-8", "cache-control":"no-store"});
@@ -73,7 +73,4 @@ export function makeGateway(upstream = "http://homeassistant:3000") {
       res.off("close", abort);
     }
   });
-}
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  makeGateway().listen(3080, "0.0.0.0");
 }

@@ -38,7 +38,9 @@ if (existsSync(OPTIONS_PATH)) {
 ensureSessionSecret(dataDir);
 
 let command = "node";
-let args = ["server.js"];
+const nextArgs = ["server.js"];
+if (process.env.NEWSROOM_TV_PORT) nextArgs.unshift("--import", "./tv-listener.mjs");
+let args = nextArgs;
 if (process.getuid?.() === 0) {
   const account = readFileSync("/etc/passwd", "utf8")
     .split("\n")
@@ -63,7 +65,7 @@ if (process.getuid?.() === 0) {
   };
   if (existsSync(dataDir)) assignOwnership(dataDir);
   command = "gosu";
-  args = ["newsroom", "node", "server.js"];
+  args = ["newsroom", "node", ...nextArgs];
 }
 
 const child = spawn(command, args, { env: process.env, stdio: "inherit" });

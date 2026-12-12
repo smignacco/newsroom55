@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.36
+
+- Intègre la vue télé en lecture seule à NEWSROOM55 : une seule application,
+  un seul processus Node.js applicatif, un port dédié (3080). La télécommande
+  privée et le Board restent sur le port 3000.
+
 ## 1.0.0-ha.34
 
 - Relance automatiquement la chaîne dont le flux s’interrompt ou n’avance

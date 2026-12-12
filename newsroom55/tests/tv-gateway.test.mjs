@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { test } from "node:test";
-import { destination, makeGateway } from "./gateway.mjs";
+import { destination, makeGateway } from "../tv-gateway.mjs";
 
 test("route allowlist excludes Home Assistant, camera, private dashboard and controls", () => {
   for (const p of ["/admin", "/remote", "/api/doorbell", "/api/doorbell/camera", "/api/control", "/api/board", "/api/health", "/api/giverny/summary", "/api/pulse", "/api/auth/login", "/_next/image", "//server.local/api/video/channels/1", "/_next/static/../../api/doorbell", "/api/video/proxy?token=a&url=http://local", "/api/video/channels/1?url=local"]) assert.equal(destination(p), null, p);
@@ -30,6 +30,7 @@ test("gateway serves the TV view and refuses private or write requests before up
   await once(gate,"listening");
   t.after(() => gate.close());
   const url = `http://127.0.0.1:${gate.address().port}`;
+  assert.equal(await (await fetch(url+"/healthz")).text(), "OK");
   const page = await fetch(url,{headers:{cookie:"private=never"}});
   assert.equal(page.status,200);
   assert.equal(page.headers.get("set-cookie"),null);
@@ -40,4 +41,40 @@ test("gateway serves the TV view and refuses private or write requests before up
   assert.equal(await (await fetch(url+"/api/video/proxy?token=abc.def")).text(),"#EXTM3U");
   assert.equal((await fetch(url+"/api/video/proxy?token=redirect")).status,502);
   assert.deepEqual(seen, ["/chalet","/api/video/proxy?token=abc.def","/api/video/proxy?token=redirect"].map(url=>({url,cookie:undefined})));
+});
+
+test("production preload keeps both listeners in the same Node process", async (t) => {
+  const { spawn } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const reserve = async () => {
+    const s = createServer().listen(0, "0.0.0.0");
+    await once(s, "listening");
+    return s;
+  };
+  const [a, b] = await Promise.all([reserve(), reserve()]);
+  const main = a.address().port;
+  const tv = b.address().port;
+  await Promise.all([a,b].map(s => new Promise(resolve => s.close(resolve))));
+  const preload = fileURLToPath(new URL("../tv-listener.mjs", import.meta.url));
+  const child = spawn(process.execPath, ["--import", preload, "--input-type=module", "--eval",
+    'import { createServer } from "node:http"; createServer((req,res) => res.end(String(process.pid))).listen(Number(process.env.PORT), "127.0.0.1", () => console.log("MAIN_READY"));'
+  ], {env:{...process.env, PORT:String(main), NEWSROOM_TV_PORT:String(tv)}, stdio:["ignore","pipe","pipe"]});
+  t.after(() => child.kill());
+  let logs = "";
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Listeners did not start: " + logs)), 5000);
+    child.on("error", (error) => { clearTimeout(timeout); reject(error); });
+    child.stdout.on("data", (data) => {
+      logs += data;
+      if (logs.includes("MAIN_READY") && logs.includes("Vue télé en lecture seule")) {
+        clearTimeout(timeout);
+        resolve();
+      }
+    });
+    child.stderr.on("data", (data) => { logs += data; });
+    child.on("exit", () => { clearTimeout(timeout); reject(new Error("App exited: " + logs)); });
+  });
+  assert.equal(await (await fetch(`http://127.0.0.1:${main}/`)).text(), String(child.pid));
+  assert.equal(await (await fetch(`http://127.0.0.1:${tv}/chalet`)).text(), String(child.pid));
+  assert.equal((await fetch(`http://127.0.0.1:${tv}/remote`)).status, 404);
 });

@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run && node --test tests/tv-gateway.test.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "addon:version": "node scripts/set-addon-version.mjs",

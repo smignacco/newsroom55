@@ -14,6 +14,24 @@ Le port sert HTTP sur le réseau local. Ne l’exposez jamais directement à
 Internet. Pour un accès distant, utilisez le VPN Home Assistant ou un proxy
 HTTPS correctement configuré.
 
+## Vue télé sur Fire TV ou autre navigateur
+
+Depuis la version 1.0.0-ha.36, aucune deuxième application n’est nécessaire.
+Si l’ancienne application NEWSROOM55 TV est installée, arrêtez-la avant la
+mise à jour pour libérer le port 3080. Activez au besoin **Configuration →
+Réseau → 3080/tcp** en lui assignant 3080. Laissez le port 3000 inchangé.
+Confirmez la réponse `OK` à
+`http://ADRESSE_PRIVÉE:3080/healthz`, puis ouvrez
+`http://ADRESSE_PRIVÉE:3080/chalet` sur la télé. La télécommande habituelle
+`/remote` sur le port 3000 contrôle la disposition, les chaînes et le son.
+La télé peut demander une première pression sur **Autoriser le son sur
+cette télé**.
+
+Le port 3080 ne donne accès qu’à la vue de lecture des chaînes publiques.
+Limitez les appareils télé à ce port dans la politique du VPN. N’ouvrez
+aucun port du routeur et n’activez pas Tailscale Funnel. Sur le réseau local,
+les deux ports sont joignables si leurs mappages sont activés.
+
 ## Activity & Sleep Pulse
 
 Le module personnel est facultatif et désactivé par défaut.
