@@ -32,6 +32,12 @@ Limitez les appareils télé à ce port dans la politique du VPN. N’ouvrez
 aucun port du routeur et n’activez pas Tailscale Funnel. Sur le réseau local,
 les deux ports sont joignables si leurs mappages sont activés.
 
+Dans la télécommande, **Vue des écrans → Ski Garceau** affiche le bulletin
+de la station et ses webcams sur les écrans synchronisés. Choisissez Sommet,
+Base 1 ou Base 2 à l’écran; un seul lecteur officiel est chargé à la fois.
+**Newsroom** rétablit les chaînes précédentes. La vue chalet affiche aussi les
+manchettes et les indices publics, sans les sections privées du Board.
+
 ## Activity & Sleep Pulse
 
 Le module personnel est facultatif et désactivé par défaut.

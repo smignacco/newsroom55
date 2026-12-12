@@ -1,3 +1,4 @@
+import { getDisplayView, setDisplayView } from "@/lib/control/display-view";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { boot } from "@/lib/boot";
@@ -33,6 +34,7 @@ const schema = z
     muted: z.boolean().optional(),
     power: z.enum(["standby", "signage", "wake"]).optional(),
     volume: z.enum(["up", "down"]).optional(),
+    displayView: z.enum(["newsroom", "ski-garceau"]).optional(),
     tvVolume: z.number().int().min(0).max(100).optional(),
     displayCommand: z.enum(["reload", "open-story", "close-story"]).optional(),
     storyId: z.number().int().positive().optional(),
@@ -65,6 +67,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ...state,
       tvVolume: getChaletVolume(),
+      displayView: getDisplayView(),
       powerState,
       roomOsSynchronized: true,
     });
@@ -72,6 +75,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ...state,
       tvVolume: getChaletVolume(),
+      displayView: getDisplayView(),
       roomOsSynchronized: false,
     });
   }
@@ -83,6 +87,11 @@ export async function PATCH(req: NextRequest) {
   if (!auth.ok) return auth.response;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+
+  if (parsed.data.displayView !== undefined) {
+    if (Object.keys(parsed.data).length !== 1) return NextResponse.json({ error: "Envoyez le changement de vue séparément." }, { status: 400 });
+    return NextResponse.json({ displayView: setDisplayView(parsed.data.displayView) });
+  }
 
   if (parsed.data.tvVolume !== undefined) {
     if (Object.keys(parsed.data).length !== 1) return NextResponse.json({ error: "Send TV volume separately" }, { status: 400 });

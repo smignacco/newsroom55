@@ -1,3 +1,5 @@
+import { DisplayViewShell } from "@/components/ski/DisplayViewShell";
+import { getDisplayView } from "@/lib/control/display-view";
 import { NewsroomBoard } from "@/components/newsroom/NewsroomBoard";
 import { getBoardSnapshot } from "@/lib/board-snapshot";
 import { boot } from "@/lib/boot";
@@ -10,5 +12,5 @@ export default async function HomePage() {
   await boot();
   const snapshot = await getBoardSnapshot();
   const control = getBoardControlState();
-  return <NewsroomBoard initial={snapshot} initialControl={control} />;
+  return <DisplayViewShell initial={getDisplayView()}><NewsroomBoard initial={snapshot} initialControl={control} /></DisplayViewShell>;
 }

@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { HlsPlayer, type PlaybackState } from "@/components/newsroom/HlsPlayer";
 import type { ChaletState } from "@/lib/control/chalet";
 import type { PublicChannel } from "@/lib/video/player";
+import { ChaletNewsDesk } from "./public-panels";
 import styles from "./tv.module.css";
 
-function Feed({ channel, muted, count, volume }: {channel: PublicChannel; muted: boolean; count: number; volume: number}) {
+function Feed({ channel, muted, count, volume, index }: {channel: PublicChannel; muted: boolean; count: number; volume: number; index: number}) {
+  const [startDelayMs] = useState(() => index * 750);
   const [state, setState] = useState<PlaybackState>("loading");
   return <>
-    <HlsPlayer channel={channel} muted={muted} volume={volume} concurrentStreams={count} onState={setState} />
+    <HlsPlayer channel={channel} muted={muted} volume={volume} concurrentStreams={count} startDelayMs={startDelayMs} onState={setState} />
     {state !== "playing" && <span className={styles.status} role="status">
       {state === "error" ? "Signal indisponible" : "Connexion…"}
     </span>}
@@ -54,19 +56,16 @@ export function ChaletPlayer({ initial }: {initial: ChaletState}) {
     allowAudio(!enabled);
   }
   const focus = view.layoutMode === "focus" && view.channels.length > 1;
-  return <main className={styles.screen}>
-    <header className={styles.header}><h1>NEWSROOM<span>55</span></h1>
-      <p>{connected ? "CHALET · EN DIRECT" : "RECONNEXION…"}</p>
-      <button ref={audioButton} type="button" onClick={toggleAudio} aria-pressed={enabled}>
-        {enabled ? "Couper le son sur cette télé" : "Autoriser le son sur cette télé"}
-      </button>
-    </header>
+  return <ChaletNewsDesk connected={connected} audioControl={
+    <button ref={audioButton} type="button" onClick={toggleAudio} aria-pressed={enabled}>
+      {enabled ? "Couper le son sur cette télé" : "Autoriser le son sur cette télé"}
+    </button>}>
     {view.channels.length ? <div ref={grid} className={styles.grid} data-count={view.channels.length} data-focus={focus}>
-      {view.channels.map(channel => <section className={styles.tile} key={channel.id} data-active={focus && channel.id === view.focusChannelId}>
+      {view.channels.map((channel, index) => <section className={styles.tile} key={channel.id} data-active={focus && channel.id === view.focusChannelId}>
         <Feed channel={channel} muted={!enabled || view.muted || view.audioChannelId !== channel.id}
-          volume={view.volume / 100} count={view.channels.length} />
+          volume={view.volume / 100} count={view.channels.length} index={index} />
         <footer>{channel.name}{enabled && !view.muted && view.audioChannelId === channel.id && <span>SON ACTIF</span>}</footer>
       </section>)}
     </div> : <p>Aucune chaîne en direct configurée.</p>}
-  </main>;
+  </ChaletNewsDesk>;
 }

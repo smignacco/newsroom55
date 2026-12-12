@@ -1,0 +1,15 @@
+.desk {height:100vh;height:100dvh;}
+.video {display:flex;flex-direction:column; min-width:0;}
+.video > div {height:100%;min-height:0;}
+.headline {cursor:default;}
+.headline:hover {transform:none;background:transparent;}
+.headline small {display:block;color:var(--nr-text-2);font-size:.67rem;margin-top:.22rem;}
+.market {grid-template-columns:9.5rem minmax(0,1fr);}
+.quotes {min-width:0;display:flex;align-items:center;justify-content:space-around;gap:.8rem;overflow:hidden;padding:0 .75rem;white-space:nowrap;color:var(--nr-text-2);font-size:.76rem;}
+.quote {display:flex;align-items:center;gap:.55rem;font-variant-numeric:tabular-nums;}
+.quote strong {color:var(--nr-text);}
+.up {color:var(--nr-positive);}
+.down {color:var(--nr-critical);}
+.status {justify-content:space-between;}
+.status button {border:1px solid var(--nr-line);border-radius:.25rem;background:var(--nr-surface);color:var(--nr-text);font-size:.66rem;padding:.12rem .45rem;}
+.status button:focus-visible {outline:2px solid var(--nr-accent);}

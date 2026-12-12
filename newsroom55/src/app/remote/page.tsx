@@ -1,3 +1,4 @@
+import { getDisplayView } from "@/lib/control/display-view";
 import { redirect } from "next/navigation";
 import { RemoteControl } from "@/components/remote/RemoteControl";
 import { boot } from "@/lib/boot";
@@ -21,7 +22,7 @@ export default async function RemotePage() {
   return (
     <RemoteControl
       csrf={session.csrf}
-      initialState={{ ...getBoardControlState(), tvVolume: getChaletVolume() }}
+      initialState={{ ...getBoardControlState(), tvVolume: getChaletVolume(), displayView: getDisplayView() }}
       channels={channels}
       initialHealth={healthSettings()}
       stories={listStories(20)}

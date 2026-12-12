@@ -14,11 +14,13 @@ export function HlsPlayer({
   volume = 1,
   concurrentStreams,
   onState,
+  startDelayMs = 0,
 }: {
   channel: PublicChannel;
   muted: boolean;
   volume?: number;
   concurrentStreams: number;
+  startDelayMs?: number;
   onState: (state: PlaybackState, message?: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -195,15 +197,17 @@ export function HlsPlayer({
     }
 
     onState("loading");
-    start();
+    const startup = startDelayMs > 0 ? setTimeout(start, startDelayMs) : undefined;
+    if (startup === undefined) start();
 
     return () => {
       stopped = true;
+      if (startup !== undefined) clearTimeout(startup);
       if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
       current?.cleanup();
       onState("idle");
     };
-  }, [channel.id, concurrentStreams, onState]);
+  }, [channel.id, concurrentStreams, onState, startDelayMs]);
 
   return (
     <video

@@ -5,7 +5,7 @@ import { pipeline } from "node:stream/promises";
 const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data:; object-src 'none'; frame-src https://g1.ipcamlive.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
 export function destination(requestTarget) {
@@ -16,8 +16,9 @@ export function destination(requestTarget) {
   const path = target.pathname;
   if ((path === "/" || path === "/chalet" || path === "/chalet/") && !target.search) return "/chalet";
   if (/^\/_next\/static\/[A-Za-z0-9_.~/-]+$/.test(path) && !target.search) return path;
-  if ((path === "/favicon.png" || path === "/apple-touch-icon.png") && !target.search) return path;
+  if ((path === "/favicon.png" || path === "/apple-touch-icon.png" || path === "/cisco-logo.png") && !target.search) return path;
   if (/^\/api\/video\/channels\/[1-9][0-9]*$/.test(path) && !target.search) return path;
+  if ((path === "/api/chalet/public" || path === "/api/display/view" || path === "/api/ski/garceau") && !target.search) return path;
   if (path === "/api/chalet/state" && !target.search) return path;
   if (path === "/api/video/proxy") {
     const token = target.searchParams.get("token");

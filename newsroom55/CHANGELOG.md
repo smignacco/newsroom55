@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 1.0.0-ha.37
+
+- Rétablit le fil de nouvelles, les alertes et les indices publics dans la vue télé.
+- Le bouton Ski Garceau de la télécommande remplace la vue sur les écrans
+  synchronisés par le bulletin officiel et les trois webcams, une active à la fois.
+- Échelonne le démarrage des vidéos d’actualité dans la vue télé sans forcer la résolution.
+
 ## 1.0.0-ha.36
 
 - Intègre la vue télé en lecture seule à NEWSROOM55 : une seule application,

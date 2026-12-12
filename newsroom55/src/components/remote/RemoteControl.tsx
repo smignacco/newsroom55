@@ -1,5 +1,6 @@
 "use client";
 
+import type { DisplayView } from "@/lib/control/display-view";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BoardControlState } from "@/lib/control/state";
@@ -20,6 +21,7 @@ type HealthToggleKey = keyof HealthDisplaySettings;
 type RemoteControlState = BoardControlState & {
   roomOsSynchronized?: boolean;
   tvVolume?: number;
+  displayView?: DisplayView;
 };
 
 type Action =
@@ -29,6 +31,7 @@ type Action =
   | "volume-up"
   | "volume-down"
   | "tv-volume"
+  | "display-view"
   | `layout-${number}`
   | `source-${number}`
   | "audio"
@@ -264,8 +267,19 @@ export function RemoteControl({
         </div>
       </header>
 
+      <section className="remote-control-section remote-section-card" aria-label="Vue des écrans">
+        <div className="remote-section-title"><h2>Vue des écrans</h2><span>Tous les écrans</span></div>
+        <div className="remote-quick-grid">
+          {([["newsroom", "Newsroom"], ["ski-garceau", "Ski Garceau"]] as const).map(([view, label]) => {
+            const selected = (state.displayView ?? "newsroom") === view;
+            return <button key={view} type="button" className={`remote-quick-action ${selected ? "is-on" : ""}`}
+              aria-pressed={selected} disabled={pending !== null}
+              onClick={() => void update({displayView:view}, "display-view", `${label} sélectionné.`)}>{label}</button>;
+          })}
+        </div>
+      </section>
       <section className="remote-now">
-        <span>MULTIVUE EN ONDES · ÉCRANS SYNCHRONISÉS</span>
+        <span>{state.displayView === "ski-garceau" ? "SKI GARCEAU" : "MULTIVUE EN ONDES"} · ÉCRANS SYNCHRONISÉS</span>
         <strong>{selectedIds.length} source(s) · {activeChannel?.name ?? "Audio non sélectionné"}</strong>
         <div className="remote-status-chips">
           <small>{state.layoutMode === "focus" ? "Focus" : "Grille"}</small>
