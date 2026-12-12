@@ -19,6 +19,7 @@ type HealthDisplaySettings = {
 type HealthToggleKey = keyof HealthDisplaySettings;
 type RemoteControlState = BoardControlState & {
   roomOsSynchronized?: boolean;
+  tvVolume?: number;
 };
 
 type Action =
@@ -27,6 +28,7 @@ type Action =
   | "wake"
   | "volume-up"
   | "volume-down"
+  | "tv-volume"
   | `layout-${number}`
   | `source-${number}`
   | "audio"
@@ -47,7 +49,7 @@ export function RemoteControl({
   stories,
 }: {
   csrf: string;
-  initialState: BoardControlState;
+  initialState: RemoteControlState;
   channels: PublicChannel[];
   initialHealth: HealthDisplaySettings;
   stories: NewsStory[];
@@ -115,7 +117,7 @@ export function RemoteControl({
         setError(data && "error" in data && data.error ? data.error : "La commande a échoué.");
         return;
       }
-      setState(data as BoardControlState);
+      setState(current => ({ ...current, ...data as RemoteControlState }));
       setConnected(true);
       setLastSyncedAt(new Date());
       if (success) setNotice(success);
@@ -154,7 +156,8 @@ export function RemoteControl({
         setError("Configuration enregistrée, mais le tableau n’a pas pu être rechargé.");
         return;
       }
-      setState((await reload.json()) as BoardControlState);
+      const next = (await reload.json()) as RemoteControlState;
+      setState(current => ({ ...current, ...next }));
       setNotice("Affichage personnel mis à jour sur le tableau.");
     } catch {
       setError("Impossible de joindre le serveur.");
@@ -262,7 +265,7 @@ export function RemoteControl({
       </header>
 
       <section className="remote-now">
-        <span>MULTIVUE EN ONDES</span>
+        <span>MULTIVUE EN ONDES · ÉCRANS SYNCHRONISÉS</span>
         <strong>{selectedIds.length} source(s) · {activeChannel?.name ?? "Audio non sélectionné"}</strong>
         <div className="remote-status-chips">
           <small>{state.layoutMode === "focus" ? "Focus" : "Grille"}</small>
@@ -349,7 +352,7 @@ export function RemoteControl({
             −
           </button>
           <div>
-            <span>VOLUME</span>
+            <span>VOLUME DU BOARD</span>
             <strong>{state.muted ? "Son coupé" : "Contrôle du Board"}</strong>
           </div>
           <button
@@ -366,6 +369,13 @@ export function RemoteControl({
           >
             +
           </button>
+        </div>
+        <div className="remote-volume-row">
+          <button type="button" aria-label="Diminuer le volume des télés" disabled={pending !== null}
+            onClick={() => void update({ tvVolume: Math.max(0, (state.tvVolume ?? 40) - 5) }, "tv-volume")}>−</button>
+          <div><span>VOLUME DES TÉLÉS</span><strong>{state.tvVolume ?? 40} %</strong></div>
+          <button type="button" aria-label="Augmenter le volume des télés" disabled={pending !== null}
+            onClick={() => void update({ tvVolume: Math.min(100, (state.tvVolume ?? 40) + 5) }, "tv-volume")}>+</button>
         </div>
         <label className="remote-audio-source">
           <span>Source audio</span>

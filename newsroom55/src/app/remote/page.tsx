@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { RemoteControl } from "@/components/remote/RemoteControl";
 import { boot } from "@/lib/boot";
+import { getChaletVolume } from "@/lib/control/chalet";
 import { getBoardControlState } from "@/lib/control/state";
 import { healthSettings } from "@/lib/health/service";
 import { listStories } from "@/lib/news/aggregator";
@@ -20,7 +21,7 @@ export default async function RemotePage() {
   return (
     <RemoteControl
       csrf={session.csrf}
-      initialState={getBoardControlState()}
+      initialState={{ ...getBoardControlState(), tvVolume: getChaletVolume() }}
       channels={channels}
       initialHealth={healthSettings()}
       stories={listStories(20)}
