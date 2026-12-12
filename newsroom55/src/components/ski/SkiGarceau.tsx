@@ -4,9 +4,35 @@ import { useEffect, useRef, useState } from "react";
 import { GARCEAU_CAMERAS, GARCEAU_CONDITIONS, GARCEAU_WEBCAMS, type GarceauReport, type GarceauMetric } from "@/lib/ski/garceau-report";
 import styles from "./ski.module.css";
 
+const CAMERA_DWELL_MS = 30_000;
+const DETAILS_PAGE_SIZE = 6;
+const detailRank = [/horaire samedi/i, /horaire lundi/i, /^surface$/i, /48\s*h/i, /tapis/i, /enneigement/i];
+function detailPriority(label: string) {
+  const index = detailRank.findIndex(pattern => pattern.test(label));
+  return index < 0 ? detailRank.length : index;
+}
+
 export function SkiGarceau() {
   const [data, setData] = useState<{report: GarceauReport | null; stale: boolean} | null>(null);
   const [camera, setCamera] = useState<number>(0);
+  const [rotate, setRotate] = useState(true);
+  const [detailsPage, setDetailsPage] = useState(0);
+  useEffect(() => {
+    if (!rotate) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    function updateTimer() {
+      if (timer !== undefined) clearInterval(timer);
+      timer = document.hidden ? undefined : setInterval(() => {
+        setCamera(previous => (previous + 1) % GARCEAU_CAMERAS.length);
+      }, CAMERA_DWELL_MS);
+    }
+    updateTimer();
+    document.addEventListener("visibilitychange", updateTimer);
+    return () => {
+      if (timer !== undefined) clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateTimer);
+    };
+  }, [rotate]);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   useEffect(() => { buttons.current[0]?.focus(); }, []);
   useEffect(() => {
@@ -42,7 +68,10 @@ export function SkiGarceau() {
     {label:"Neige · 24 h", datum:find(/24\s*h/i), icon:"M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"},
   ];
   const additional = metrics.filter(item => !cards.some(card => card.datum === item));
-  const detailRows = report ? [...additional, ...report.details] : [];
+  const detailRows = report ? [...additional, ...report.details].sort((a,b) => detailPriority(a.label)-detailPriority(b.label)) : [];
+  const pageCount = Math.max(1, Math.ceil(detailRows.length / DETAILS_PAGE_SIZE));
+  const page = Math.min(detailsPage, pageCount - 1);
+  const rows = (items: GarceauMetric[]) => items.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>);
   return <main className={styles.screen} aria-busy={!data}>
     <header className={styles.masthead}>
       <svg className={styles.ridgelines} viewBox="0 0 900 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -83,24 +112,33 @@ export function SkiGarceau() {
                   event.preventDefault();
                   const delta = event.key === "ArrowRight" ? 1 : -1;
                   buttons.current[(index + delta + GARCEAU_CAMERAS.length) % GARCEAU_CAMERAS.length]?.focus();
-                }} onClick={() => setCamera(index)}>{cam.name}</button>)}
+                }} onClick={() => { setCamera(index); setRotate(false); }}>{cam.name}</button>)}
             </div>
           </div>
           <div className={styles.video}>
             <iframe key={current.url} src={current.url} title={`Webcam Ski Garceau · ${current.name}`}
-              tabIndex={-1} sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" referrerPolicy="no-referrer" />
+              sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" referrerPolicy="no-referrer" />
           </div>
           <div className={styles.panelFoot}>
             <span><i/> Caméra · {current.name}</span>
-            <a href={GARCEAU_WEBCAMS} target="_blank" rel="noreferrer">Voir sur le site officiel ↗</a>
+            <button type="button" className={styles.secondary} aria-pressed={rotate}
+              aria-label="Rotation automatique des webcams" onClick={() => setRotate(previous => !previous)}>
+              {rotate ? "Rotation auto : oui" : "Rotation auto : pause"}
+            </button>
+            <a href={GARCEAU_WEBCAMS} target="_blank" rel="noreferrer">Site officiel ↗</a>
           </div>
         </section>
         <section className={`${styles.panel} ${styles.conditions}`} aria-label="Conditions de ski">
           <div className={styles.panelHeader}><div><p className={styles.eyebrow}>À savoir avant de partir</p><h2>Conditions de ski</h2></div></div>
-          {report ? <dl className={styles.details}>
-            {detailRows.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
-          </dl> : <p className={styles.empty}>{data ? "Le rapport de la station est temporairement indisponible. Les webcams restent accessibles." : "Récupération du bulletin de la station…"}</p>}
-          <div className={styles.panelFoot}><a href={GARCEAU_CONDITIONS} target="_blank" rel="noreferrer">Rapport et carte des pistes ↗</a></div>
+          {report ? <>
+            <dl className={styles.details + " " + styles.allDetails}>{rows(detailRows)}</dl>
+            <dl className={styles.details + " " + styles.tvDetails}>{rows(detailRows.slice(page * DETAILS_PAGE_SIZE, (page + 1) * DETAILS_PAGE_SIZE))}</dl>
+          </> : <p className={styles.empty}>{data ? "Le rapport de la station est temporairement indisponible. Les webcams restent accessibles." : "Récupération du bulletin de la station…"}</p>}
+          <div className={styles.panelFoot}>
+            <a href={GARCEAU_CONDITIONS} target="_blank" rel="noreferrer">Rapport et carte ↗</a>
+            {pageCount > 1 && <button type="button" className={styles.secondary + " " + styles.more}
+              onClick={() => setDetailsPage((page + 1) % pageCount)}>Détails {page + 1}/{pageCount} →</button>}
+          </div>
         </section>
       </div>
       <footer className={styles.footer}><span>Ski Garceau · Saint-Donat, Lanaudière</span><span>Vue montagne · Newsroom55</span></footer>

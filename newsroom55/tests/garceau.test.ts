@@ -35,5 +35,10 @@ describe("Ski Garceau", () => {
   it("uses only the three official embeds", () => {
     expect(GARCEAU_CAMERAS.map(c => new URL(c.url).searchParams.get("alias"))).toEqual(["toprtsp","arbre","martin"]);
     expect(GARCEAU_CAMERAS.every(c => new URL(c.url).origin === "https://g1.ipcamlive.com")).toBe(true);
+    for (const camera of GARCEAU_CAMERAS) {
+      const params = new URL(camera.url).searchParams;
+      expect(params.get("autoplay")).toBe("1");
+      expect(params.get("mute")).toBe("1");
+    }
   });
 });

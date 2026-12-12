@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 1.0.0-ha.38
+
+- La vue Ski Garceau s’adapte au cadrage télé; les conditions essentielles
+  restent visibles et les détails sont paginés.
+- Les webcams démarrent automatiquement, sans son, et tournent toutes les
+  30 secondes, une à la fois. Une sélection
+  manuelle suspend la rotation jusqu’à sa réactivation.
+
 ## 1.0.0-ha.37
 
 - Rétablit le fil de nouvelles, les alertes et les indices publics dans la vue télé.

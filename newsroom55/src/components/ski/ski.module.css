@@ -98,3 +98,42 @@
  .issue { max-width:46%; }
  .kicker,.issue span {letter-spacing:.055em;}
 }
+
+/* Silk may report a small CSS viewport. Fit the TV layout to its height. */
+.secondary {
+  min-height: 34px; padding: .4em .64em; border: 1px solid #a9c0d7;
+  border-radius: .4rem; color: var(--ski-blue); background:#f2f7fc;
+  font: 700 clamp(11px, .9vw, 17px)/1.1 "IBM Plex Sans", sans-serif;
+  white-space: nowrap;
+}
+.secondary[aria-pressed=true] { background:#e1eefc;border-color:#84acd5; }
+.tvDetails,.more {display:none;}
+@media (orientation: landscape) and (min-width:730px) {
+  .screen {display:flex;flex-direction:column;overflow:hidden;scrollbar-gutter:auto;}
+  .masthead {flex:none;}
+  .mastheadInner {padding:clamp(10px, 1.8vh, 22px) 0;}
+  .masthead h1 { font-size:clamp(30px,min(4.45vw,7.1vh),83px); }
+  .content {
+    flex:1; min-height:0; display:grid;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    padding:clamp(10px,1.7vh,19px) 0 clamp(8px,1.25vh,15px);
+  }
+  .metrics {grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:clamp(8px,1.4vh,17px);}
+  .metric {padding-block:clamp(6px,1vh,13px);}
+  .metric dd {font-size:clamp(21px,min(2.24vw,4.5vh),43px);}
+  .split {grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:stretch;min-height:0;}
+  .panel {display:flex;flex-direction:column;min-height:0;}
+  .panelHeader,.panelFoot {flex:none;min-height:0;padding-block:clamp(6px,1vh,12px);}
+  .panelHeader h2 {font-size:clamp(17px,min(1.85vw,3.7vh),34px);}
+  .tabs button {min-height:clamp(28px,5.5vh,44px);}
+  .secondary {min-height:clamp(26px,4.8vh,38px);}
+  .video {position:relative;flex:1;min-height:0;overflow:hidden;}
+  .video iframe {position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;}
+  .allDetails {display:none;}
+  .tvDetails {display:grid;flex:1;min-height:0;grid-template-rows:repeat(6,minmax(0,1fr));overflow:auto;}
+  .tvDetails > div {align-items:center;padding:2px 0;}
+  .tvDetails :is(dt,dd) {font-size:clamp(12px,min(1.14vw,2.65vh),22px);line-height:1.12;}
+  .more {display:inline-block;}
+  .conditions .panelFoot {margin-top:auto;}
+  .footer {padding-top:clamp(3px,.7vh,10px);}
+}

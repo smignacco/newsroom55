@@ -35,6 +35,8 @@ les deux ports sont joignables si leurs mappages sont activés.
 Dans la télécommande, **Vue des écrans → Ski Garceau** affiche le bulletin
 de la station et ses webcams sur les écrans synchronisés. Choisissez Sommet,
 Base 1 ou Base 2 à l’écran; un seul lecteur officiel est chargé à la fois.
+Les webcams démarrent automatiquement, sans son, et tournent toutes les 30 secondes. Choisir une caméra suspend la
+rotation; appuyez sur **Rotation auto** pour la reprendre.
 **Newsroom** rétablit les chaînes précédentes. La vue chalet affiche aussi les
 manchettes et les indices publics, sans les sections privées du Board.
 

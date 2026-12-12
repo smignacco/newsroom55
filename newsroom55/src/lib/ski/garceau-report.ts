@@ -1,9 +1,11 @@
 export const GARCEAU_CONDITIONS = "https://skigarceau.com/conditions-de-ski-et-carte-des-pistes/";
 export const GARCEAU_WEBCAMS = "https://skigarceau.com/#nos-webcams";
+// The provider defaults to click-to-play. Ask its official player to start
+// muted so browsers can allow autoplay even without a local user gesture.
 export const GARCEAU_CAMERAS = [
-  {name:"Sommet", url:"https://g1.ipcamlive.com/player/player.php?alias=toprtsp"},
-  {name:"Base 1", url:"https://g1.ipcamlive.com/player/player.php?alias=arbre"},
-  {name:"Base 2", url:"https://g1.ipcamlive.com/player/player.php?alias=martin"},
+  {name:"Sommet", url:"https://g1.ipcamlive.com/player/player.php?alias=toprtsp&autoplay=1&mute=1"},
+  {name:"Base 1", url:"https://g1.ipcamlive.com/player/player.php?alias=arbre&autoplay=1&mute=1"},
+  {name:"Base 2", url:"https://g1.ipcamlive.com/player/player.php?alias=martin&autoplay=1&mute=1"},
 ] as const;
 
 export type GarceauMetric = { label: string; value: string };
