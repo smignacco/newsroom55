@@ -3,10 +3,17 @@ export const GARCEAU_WEBCAMS = "https://skigarceau.com/#nos-webcams";
 // The provider defaults to click-to-play. Ask its official player to start
 // muted so browsers can allow autoplay even without a local user gesture.
 export const GARCEAU_CAMERAS = [
-  {name:"Sommet", url:"https://g1.ipcamlive.com/player/player.php?alias=toprtsp&autoplay=1&mute=1"},
-  {name:"Base 1", url:"https://g1.ipcamlive.com/player/player.php?alias=arbre&autoplay=1&mute=1"},
-  {name:"Base 2", url:"https://g1.ipcamlive.com/player/player.php?alias=martin&autoplay=1&mute=1"},
+  {name:"Sommet", alias:"toprtsp", url:"https://g1.ipcamlive.com/player/player.php?alias=toprtsp&autoplay=1&mute=1"},
+  {name:"Base 1", alias:"arbre", url:"https://g1.ipcamlive.com/player/player.php?alias=arbre&autoplay=1&mute=1"},
+  {name:"Base 2", alias:"martin", url:"https://g1.ipcamlive.com/player/player.php?alias=martin&autoplay=1&mute=1"},
 ] as const;
+
+export function garceauSnapshotUrl(alias: (typeof GARCEAU_CAMERAS)[number]["alias"], now: number) {
+  const url = new URL("https://ipcamlive.com/player/snapshot.php");
+  url.searchParams.set("alias", alias);
+  url.searchParams.set("v", String(Math.floor(now / 120_000)));
+  return url.toString();
+}
 
 export type GarceauMetric = { label: string; value: string };
 export type GarceauReport = { date: string; metrics: GarceauMetric[]; details: GarceauMetric[] };

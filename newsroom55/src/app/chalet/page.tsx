@@ -10,5 +10,5 @@ export const metadata = { title: "Newsroom55 | Chalet" };
 
 export default async function ChaletPage() {
   await boot();
-  return <DisplayViewShell initial={getDisplayView()}><ChaletPlayer initial={getChaletState()} /></DisplayViewShell>;
+  return <DisplayViewShell initial={getDisplayView()} showFullscreen><ChaletPlayer initial={getChaletState()} /></DisplayViewShell>;
 }

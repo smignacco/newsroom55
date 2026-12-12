@@ -13,3 +13,4 @@
 .status {justify-content:space-between;}
 .status button {border:1px solid var(--nr-line);border-radius:.25rem;background:var(--nr-surface);color:var(--nr-text);font-size:.66rem;padding:.12rem .45rem;}
 .status button:focus-visible {outline:2px solid var(--nr-accent);}
+.controls {display:flex;align-items:center;gap:.55rem;}

@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.39
+
+- Simplifie l’en-tête Ski Garceau avec le logo officiel et la date.
+- Ajoute l’image de secours officielle des webcams et un retour au direct.
+- Ajoute la commande de plein écran dans la vue télé pour les navigateurs compatibles.
+
 ## 1.0.0-ha.38
 
 - La vue Ski Garceau s’adapte au cadrage télé; les conditions essentielles

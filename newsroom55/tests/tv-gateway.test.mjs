@@ -8,6 +8,9 @@ test("route allowlist excludes Home Assistant, camera, private dashboard and con
   for (const p of ["/admin", "/remote", "/api/doorbell", "/api/doorbell/camera", "/api/control", "/api/board", "/api/health", "/api/giverny/summary", "/api/pulse", "/api/auth/login", "/_next/image", "//server.local/api/video/channels/1", "/_next/static/../../api/doorbell", "/api/video/proxy?token=a&url=http://local", "/api/video/channels/1?url=local"]) assert.equal(destination(p), null, p);
   assert.equal(destination("/"), "/chalet");
   assert.equal(destination("/api/chalet/state"), "/api/chalet/state");
+  assert.equal(destination("/ski-garceau.png"), "/ski-garceau.png");
+  assert.equal(destination("/ski-garceau.png?url=example.com"), null);
+  assert.equal(destination("/unrelated.png"), null);
   for (const p of ["/api/chalet/public", "/api/display/view", "/api/ski/garceau"]) {
     assert.equal(destination(p), p);
     assert.equal(destination(p+"?url=example"),null);

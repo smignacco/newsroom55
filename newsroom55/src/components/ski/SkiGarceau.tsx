@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GARCEAU_CAMERAS, GARCEAU_CONDITIONS, GARCEAU_WEBCAMS, type GarceauReport, type GarceauMetric } from "@/lib/ski/garceau-report";
+import { GARCEAU_CAMERAS, GARCEAU_CONDITIONS, GARCEAU_WEBCAMS, garceauSnapshotUrl, type GarceauReport, type GarceauMetric } from "@/lib/ski/garceau-report";
+import { ScreenToggle } from "./ScreenToggle";
 import styles from "./ski.module.css";
 
 const CAMERA_DWELL_MS = 30_000;
@@ -12,10 +13,30 @@ function detailPriority(label: string) {
   return index < 0 ? detailRank.length : index;
 }
 
-export function SkiGarceau() {
+function WebcamSnapshot({camera}: {camera: (typeof GARCEAU_CAMERAS)[number]}) {
+  const [time, setTime] = useState(() => Date.now());
+  const [broken, setBroken] = useState(false);
+  const src = garceauSnapshotUrl(camera.alias, time);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) setTime(Date.now());
+    }, 120_000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>
+    {/* Direct JPEG from the public provider; no Pi fetch or image proxy. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img key={src} src={src} alt={"Image fixe de la webcam · " + camera.name}
+      referrerPolicy="no-referrer" onLoad={() => setBroken(false)} onError={() => setBroken(true)} />
+    {broken && <p className={styles.snapshotError} role="status">Image indisponible</p>}
+  </>;
+}
+
+export function SkiGarceau({showFullscreen = false}: {showFullscreen?: boolean}) {
   const [data, setData] = useState<{report: GarceauReport | null; stale: boolean} | null>(null);
   const [camera, setCamera] = useState<number>(0);
   const [rotate, setRotate] = useState(true);
+  const [snapshot, setSnapshot] = useState(false);
   const [detailsPage, setDetailsPage] = useState(0);
   useEffect(() => {
     if (!rotate) return;
@@ -74,22 +95,14 @@ export function SkiGarceau() {
   const rows = (items: GarceauMetric[]) => items.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>);
   return <main className={styles.screen} aria-busy={!data}>
     <header className={styles.masthead}>
-      <svg className={styles.ridgelines} viewBox="0 0 900 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path d="M5 223 168 129l74 34 144-101 88 56L629 8l250 161"/>
-        <path d="M15 244 173 155l76 35 137-95 89 52L627 37l253 164"/>
-        <path d="M20 264 184 183l72 33 133-90 86 50L625 67l258 168"/>
-        <path d="M233 242 390 155l88 51 149-109 251 169"/>
-        <path d="m435 257 191-129 253 168"/>
-      </svg>
       <div className={styles.mastheadInner}>
-        <div>
-          <p className={styles.kicker}><span/> Bulletin montagne <b>·</b> Saint-Donat</p>
-          <h1>Ski Garceau</h1>
-        </div>
-        <div className={styles.issue} aria-live="polite">
-          <span>{data?.stale && report ? "Dernier bulletin disponible" : "Bulletin officiel de la station"}</span>
-          <strong>{report?.date ?? (data ? "Non disponible" : "Chargement…")}</strong>
-        </div>
+        {/* Logo officiel : Ski Garceau. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <h1><img className={styles.logo} src="/ski-garceau.png" width={396} height={60} alt="Ski Garceau" /></h1>
+        <strong className={styles.issue} aria-label="Date du bulletin" aria-live="polite">
+          {report?.date ?? (data ? "Bulletin indisponible" : "Chargement…")}
+          {data?.stale && report && <small>En cache</small>}
+        </strong>
       </div>
     </header>
     <div className={styles.content}>
@@ -103,7 +116,7 @@ export function SkiGarceau() {
       <div className={styles.split}>
         <section className={styles.panel} aria-label="Webcams de la montagne">
           <div className={styles.panelHeader}>
-            <div><p className={styles.eyebrow}>Sur la montagne</p><h2>Webcams</h2></div>
+            <h2>Webcams</h2>
             <div className={styles.tabs} aria-label="Sélection de la webcam">
               {GARCEAU_CAMERAS.map((cam,index) => <button key={cam.name} type="button"
                 ref={element => { buttons.current[index] = element; }} aria-pressed={index === camera}
@@ -116,20 +129,23 @@ export function SkiGarceau() {
             </div>
           </div>
           <div className={styles.video}>
-            <iframe key={current.url} src={current.url} title={`Webcam Ski Garceau · ${current.name}`}
-              sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" referrerPolicy="no-referrer" />
+            {snapshot ? <WebcamSnapshot key={current.alias} camera={current}/> : <iframe key={current.url} src={current.url} title={`Webcam Ski Garceau · ${current.name}`}
+              sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" referrerPolicy="no-referrer" />}
           </div>
           <div className={styles.panelFoot}>
-            <span><i/> Caméra · {current.name}</span>
+            <button type="button" className={styles.secondary} aria-pressed={snapshot} onClick={() => setSnapshot(v => !v)}>
+              {snapshot ? "Reprendre le direct" : "Image de secours"}
+            </button>
             <button type="button" className={styles.secondary} aria-pressed={rotate}
               aria-label="Rotation automatique des webcams" onClick={() => setRotate(previous => !previous)}>
               {rotate ? "Rotation auto : oui" : "Rotation auto : pause"}
             </button>
             <a href={GARCEAU_WEBCAMS} target="_blank" rel="noreferrer">Site officiel ↗</a>
+            {showFullscreen && <ScreenToggle />}
           </div>
         </section>
         <section className={`${styles.panel} ${styles.conditions}`} aria-label="Conditions de ski">
-          <div className={styles.panelHeader}><div><p className={styles.eyebrow}>À savoir avant de partir</p><h2>Conditions de ski</h2></div></div>
+          <div className={styles.panelHeader}><h2>Conditions de ski</h2></div>
           {report ? <>
             <dl className={styles.details + " " + styles.allDetails}>{rows(detailRows)}</dl>
             <dl className={styles.details + " " + styles.tvDetails}>{rows(detailRows.slice(page * DETAILS_PAGE_SIZE, (page + 1) * DETAILS_PAGE_SIZE))}</dl>
@@ -141,7 +157,6 @@ export function SkiGarceau() {
           </div>
         </section>
       </div>
-      <footer className={styles.footer}><span>Ski Garceau · Saint-Donat, Lanaudière</span><span>Vue montagne · Newsroom55</span></footer>
     </div>
   </main>;
 }

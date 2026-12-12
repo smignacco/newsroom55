@@ -4,6 +4,7 @@ import { BroadcastHeader } from "@/components/newsroom/BroadcastHeader";
 import { CATEGORY_SHORT } from "@/lib/news/classify";
 import { formatNewsTime } from "@/lib/time";
 import type { PublicChaletDesk } from "@/lib/chalet-public";
+import { ScreenToggle } from "@/components/ski/ScreenToggle";
 import styles from "./public-panels.module.css";
 
 const zone = "America/Montreal";
@@ -70,6 +71,6 @@ export function ChaletNewsDesk({children, audioControl, connected}: {children: R
         <strong>{quote.name}</strong><span>{formatter.format(quote.price)}</span><span className={quote.changePct == null || !quote.changePct ? "" : quote.changePct > 0 ? styles.up : styles.down}>{quote.changePct == null ? "n/d" : `${pct.format(quote.changePct)} %`}</span>
       </div>) : <span>En attente des cours publics</span>}</div>
     </section>
-    <footer className={`nr-status ${styles.status}`}><span>{connected ? "CHALET · EN DIRECT" : "RECONNEXION…"}</span>{audioControl}</footer>
+    <footer className={`nr-status ${styles.status}`}><span>{connected ? "CHALET · EN DIRECT" : "RECONNEXION…"}</span><div className={styles.controls}>{audioControl}<ScreenToggle /></div></footer>
   </main>;
 }

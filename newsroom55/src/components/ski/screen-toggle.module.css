@@ -1,0 +1,4 @@
+.control {display:inline-flex;position:relative;vertical-align:middle;}
+.button {display:inline-grid;place-items:center;min-width:36px;min-height:34px;padding:.25rem;border-radius:.4rem;border:1px solid currentColor;background:transparent;color:inherit;}
+.button:focus-visible {outline:2px solid currentColor;outline-offset:3px;}
+.feedback {position:absolute;z-index:5;bottom:calc(100% + 8px);right:0;color:white;background:#102c50;border:1px solid #b2c9ee;border-radius:.4rem;padding:.45rem .65rem;white-space:nowrap;}
