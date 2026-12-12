@@ -1,20 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import styles from "./screen-toggle.module.css";
 
-export function ScreenToggle() {
-  const [supported, setSupported] = useState(false);
-  const [full, setFull] = useState(false);
-  const [failed, setFailed] = useState(false);
+function subscribe(notify: () => void) {
+  document.addEventListener("fullscreenchange", notify);
+  return () => document.removeEventListener("fullscreenchange", notify);
+}
 
-  useEffect(() => {
-    const update = () => setFull(Boolean(document.fullscreenElement));
-    setSupported(Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen));
-    update();
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, []);
+function fullscreenState() {
+  if (!document.fullscreenEnabled || !document.documentElement.requestFullscreen) return "unsupported";
+  return document.fullscreenElement ? "full" : "available";
+}
+
+export function ScreenToggle() {
+  const state = useSyncExternalStore(subscribe, fullscreenState, () => "unsupported");
+  const full = state === "full";
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!failed) return;
@@ -22,7 +24,7 @@ export function ScreenToggle() {
     return () => clearTimeout(timer);
   }, [failed]);
 
-  if (!supported) return null;
+  if (state === "unsupported") return null;
   const label = full ? "Quitter le plein écran" : "Plein écran";
   async function toggle() {
     setFailed(false);

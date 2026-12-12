@@ -5,7 +5,7 @@ import { pipeline } from "node:stream/promises";
 const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data: https://ipcamlive.com https://*.ipcamlive.com; object-src 'none'; frame-src https://g1.ipcamlive.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data:; object-src 'none'; frame-src https://g1.ipcamlive.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
 export function destination(requestTarget) {

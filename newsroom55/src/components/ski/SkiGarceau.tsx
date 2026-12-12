@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GARCEAU_CAMERAS, GARCEAU_CONDITIONS, GARCEAU_WEBCAMS, garceauSnapshotUrl, type GarceauReport, type GarceauMetric } from "@/lib/ski/garceau-report";
+import { GARCEAU_CAMERAS, GARCEAU_CONDITIONS, GARCEAU_WEBCAMS, type GarceauReport, type GarceauMetric } from "@/lib/ski/garceau-report";
 import { ScreenToggle } from "./ScreenToggle";
 import styles from "./ski.module.css";
 
@@ -13,30 +13,10 @@ function detailPriority(label: string) {
   return index < 0 ? detailRank.length : index;
 }
 
-function WebcamSnapshot({camera}: {camera: (typeof GARCEAU_CAMERAS)[number]}) {
-  const [time, setTime] = useState(() => Date.now());
-  const [broken, setBroken] = useState(false);
-  const src = garceauSnapshotUrl(camera.alias, time);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (!document.hidden) setTime(Date.now());
-    }, 120_000);
-    return () => clearInterval(timer);
-  }, []);
-  return <>
-    {/* Direct JPEG from the public provider; no Pi fetch or image proxy. */}
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img key={src} src={src} alt={"Image fixe de la webcam · " + camera.name}
-      referrerPolicy="no-referrer" onLoad={() => setBroken(false)} onError={() => setBroken(true)} />
-    {broken && <p className={styles.snapshotError} role="status">Image indisponible</p>}
-  </>;
-}
-
 export function SkiGarceau({showFullscreen = false}: {showFullscreen?: boolean}) {
   const [data, setData] = useState<{report: GarceauReport | null; stale: boolean} | null>(null);
   const [camera, setCamera] = useState<number>(0);
   const [rotate, setRotate] = useState(true);
-  const [snapshot, setSnapshot] = useState(false);
   const [detailsPage, setDetailsPage] = useState(0);
   useEffect(() => {
     if (!rotate) return;
@@ -129,13 +109,10 @@ export function SkiGarceau({showFullscreen = false}: {showFullscreen?: boolean})
             </div>
           </div>
           <div className={styles.video}>
-            {snapshot ? <WebcamSnapshot key={current.alias} camera={current}/> : <iframe key={current.url} src={current.url} title={`Webcam Ski Garceau · ${current.name}`}
-              sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" referrerPolicy="no-referrer" />}
+            <iframe key={current.url} src={current.url} title={`Webcam Ski Garceau · ${current.name}`}
+              sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" referrerPolicy="no-referrer" />
           </div>
           <div className={styles.panelFoot}>
-            <button type="button" className={styles.secondary} aria-pressed={snapshot} onClick={() => setSnapshot(v => !v)}>
-              {snapshot ? "Reprendre le direct" : "Image de secours"}
-            </button>
             <button type="button" className={styles.secondary} aria-pressed={rotate}
               aria-label="Rotation automatique des webcams" onClick={() => setRotate(previous => !previous)}>
               {rotate ? "Rotation auto : oui" : "Rotation auto : pause"}

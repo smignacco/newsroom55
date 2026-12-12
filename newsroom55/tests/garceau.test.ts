@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { GARCEAU_CAMERAS, GARCEAU_CONDITIONS, garceauSnapshotUrl, parseGarceauReport } from "@/lib/ski/garceau-report";
+import { GARCEAU_CAMERAS, GARCEAU_CONDITIONS, parseGarceauReport } from "@/lib/ski/garceau-report";
 
 const fixture = `
 <p class="conditions-ski-date fade-in">Samedi 12 d&eacute;cembre 2026</p>
@@ -30,16 +30,6 @@ describe("Ski Garceau", () => {
       expect(fetcher).toHaveBeenCalledTimes(1);
       expect(fetcher).toHaveBeenCalledWith(GARCEAU_CONDITIONS,expect.objectContaining({redirect:"error"}));
     } finally { vi.unstubAllGlobals(); }
-  });
-
-  it("refreshes only the official snapshot URL on a two-minute cadence", () => {
-    const u = new URL(garceauSnapshotUrl("arbre", 240_999));
-    expect(u.origin).toBe("https://ipcamlive.com");
-    expect(u.pathname).toBe("/player/snapshot.php");
-    expect(u.searchParams.get("alias")).toBe("arbre");
-    expect(u.searchParams.get("v")).toBe("2");
-    expect(garceauSnapshotUrl("arbre", 359_999)).toBe(u.toString());
-    expect(garceauSnapshotUrl("arbre", 360_000)).not.toBe(u.toString());
   });
 
   it("uses only the three official embeds", () => {

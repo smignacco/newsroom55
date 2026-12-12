@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.0.0-ha.40
+
+- Affiche Ski Garceau sur fond noir, sans accents bleus.
+- Retire le mode image de secours; le direct, la rotation et le plein écran restent inchangés.
+
 ## 1.0.0-ha.39
 
 - Simplifie l’en-tête Ski Garceau avec le logo officiel et la date.
