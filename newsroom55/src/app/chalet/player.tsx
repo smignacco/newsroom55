@@ -22,10 +22,11 @@ function Feed({ channel, muted, count, volume, index }: {channel: PublicChannel;
   </>;
 }
 
-export function ChaletPlayer({ initial }: {initial: ChaletState}) {
+export function ChaletPlayer({ initial, mediaScope }: {initial: ChaletState; mediaScope?: string[]}) {
   const [view, setView] = useState(initial);
   const [enabled, allowAudio] = useState(false);
   const [connected, setConnected] = useState(true);
+  const scope = useRef(mediaScope ? new Set(mediaScope) : null);
   const grid = useRef<HTMLDivElement>(null);
   const audioButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { audioButton.current?.focus(); }, []);
@@ -39,7 +40,25 @@ export function ChaletPlayer({ initial }: {initial: ChaletState}) {
         const response = await fetch("/api/chalet/state", {cache: "no-store", signal: request.signal});
         if (!response.ok) throw new Error("State unavailable");
         const latest: ChaletState = await response.json();
-        if (!stopped) { setView(latest); setConnected(true); }
+        if (!stopped) {
+          const granted = scope.current;
+          if (granted && (latest.mediaOrigins ?? []).some(origin => !granted.has(origin))) {
+            // The read-only gateway updates the exact CSP for newly used providers.
+            // A new host needs one navigation; switching channels on the same host does not.
+            const id = (latest.mediaOrigins ?? []).join(" ");
+            try {
+              const previous = JSON.parse(sessionStorage.getItem("nr_tv_scope_reload") ?? "null");
+              if (!previous || previous.id !== id || Date.now() - previous.at > 60_000) {
+                sessionStorage.setItem("nr_tv_scope_reload", JSON.stringify({ id, at: Date.now() }));
+                stopped = true;
+                window.location.reload();
+                return;
+              }
+            } catch { /* Still show the other channels if storage is unavailable. */ }
+          }
+          setView(latest);
+          setConnected(true);
+        }
       } catch {
         if (!stopped) setConnected(false);
       } finally {

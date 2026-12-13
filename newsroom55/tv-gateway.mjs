@@ -3,7 +3,14 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { directMediaOrigins } from "./src/lib/video/direct-playback.mjs";
 
-const mediaOrigins = directMediaOrigins.join(" ");
+function mediaScope(extra = []) {
+  const origins = Array.isArray(extra) ? extra.filter(origin =>
+    typeof origin === "string" && /^https:\/\/(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(origin),
+  ).slice(0, 4) : [];
+  return [...new Set([...directMediaOrigins, ...origins])].join(" ");
+}
+
+const mediaOrigins = mediaScope();
 
 const HEADERS = {
   "x-content-type-options": "nosniff",
@@ -42,18 +49,34 @@ export function makeGateway(upstream) {
     const timer = setTimeout(abort, 30_000);
     try {
       const target = new URL(path, upstream);
+      let htmlScope = mediaOrigins;
+      if (path === "/chalet") {
+        try {
+          const state = await fetch(new URL("/api/chalet/state", upstream), {
+            redirect: "error", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2500)]),
+          });
+          if (state.ok) htmlScope = mediaScope((await state.json()).mediaOrigins);
+          else await state.body?.cancel();
+        } catch { /* Keep the previous restrictive defaults. */ }
+      }
       const upstreamReply = await fetch(target, {
         method: req.method, redirect: "manual", signal: controller.signal,
+        ...(path === "/chalet" && { headers: { "x-newsroom-tv-media-scope": htmlScope } }),
       });
       if (upstreamReply.status >= 300 && upstreamReply.status < 400) {
         await upstreamReply.body?.cancel();
         return send(502, "Unexpected upstream redirect");
       }
       const headers = {...HEADERS};
+      if (path === "/chalet") {
+        headers["content-security-policy"] = HEADERS["content-security-policy"].replaceAll(mediaOrigins, htmlScope);
+        headers["cache-control"] = "no-store";
+      }
       for (const header of ["content-type", "content-range", "accept-ranges", "cache-control"]) {
         const value = upstreamReply.headers.get(header);
         if (value) headers[header] = value;
       }
+      if (path === "/chalet") headers["cache-control"] = "no-store";
       res.writeHead(upstreamReply.status, headers);
       if (!upstreamReply.body) return res.end();
       await pipeline(Readable.fromWeb(upstreamReply.body), res);

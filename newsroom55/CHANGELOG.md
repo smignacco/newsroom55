@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 1.0.0-ha.42
+
+- Chaque source ouvre une recherche dans les listes IPTV synchronisées.
+- L’ajout d’un flux HLS public hors des serveurs déjà validés vérifie son
+  manifeste et un échantillon des variantes sans relayer le direct.
+- La sélection reste synchronisée entre le Board et le chalet. Si le chalet
+  découvre un nouvel hébergeur vidéo, sa vue s’actualise une fois au besoin.
+
 ## 1.0.0-ha.41
 
 - Les chaînes compatibles jouent directement depuis le diffuseur au chalet

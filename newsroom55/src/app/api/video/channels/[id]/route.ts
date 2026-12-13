@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { boot } from "@/lib/boot";
 import { getDb } from "@/lib/database";
-import { directPlaybackUrl } from "@/lib/video/direct-playback.mjs";
+import { storedDirect } from "@/lib/video/direct-catalog-state.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (!Number.isInteger(channelId) || channelId < 1) {
     return NextResponse.json({ error: "Invalid channel id" }, { status: 400 });
   }
-  const channel = getDb()
+  const db = getDb();
+  const channel = db
     .prepare(
       `SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source
        FROM tv_channels WHERE id = ? AND enabled = 1`,
@@ -39,7 +40,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ error: "This channel does not use a supported HLS stream" }, { status: 409 });
   }
 
-  const direct = directPlaybackUrl(channel.stream_ref, channel.stream_referrer);
+  const direct = storedDirect(db, channel);
   if (!direct) return NextResponse.json(
     { error: "Source non compatible avec le direct." }, { status: 409 },
   );
@@ -47,7 +48,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   return NextResponse.json(
     {
       channel: { id: channel.id, name: channel.name },
-      playbackUrl: direct,
+      playbackUrl: direct.url,
+      ...(direct.scoped && { restrictedOrigin: new URL(direct.url).origin }),
       mode: "hls",
       compatibility: "unverified",
     },

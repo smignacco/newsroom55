@@ -1,4 +1,5 @@
-import { directPlaybackUrl } from "@/lib/video/direct-playback.mjs";
+import { createHash } from "node:crypto";
+import { storedDirect } from "@/lib/video/direct-catalog-state.mjs";
 import { getDb } from "@/lib/database";
 
 export type VideoAdapterId = "none" | "hls" | "rtmp" | "rtsp" | "webrtc";
@@ -9,6 +10,8 @@ export type PublicChannel = {
   adapter: VideoAdapterId;
   configured: boolean;
   directAvailable?: boolean;
+  mediaOrigin?: string;
+  playbackRevision?: string;
   isDefault: boolean;
   status: string;
 };
@@ -29,7 +32,8 @@ export const ADAPTERS: PlayerAdapter[] = [
 ];
 
 export function publicChannels(): PublicChannel[] {
-  const rows = getDb()
+  const db = getDb();
+  const rows = db
     .prepare(
       `SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source, is_default, status FROM tv_channels WHERE enabled = 1 ORDER BY is_default DESC, id ASC`,
     )
@@ -43,15 +47,18 @@ export function publicChannels(): PublicChannel[] {
     is_default: number;
     status: string;
   }[];
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    adapter: row.adapter,
-    configured: Boolean(row.stream_ref),
-    directAvailable: row.adapter === "hls" && !!row.stream_ref &&
-      (row.catalog_source === "iptv-org-ca" || row.catalog_source?.startsWith("iptv-org:") === true) &&
-      Boolean(directPlaybackUrl(row.stream_ref, row.stream_referrer)),
-    isDefault: Boolean(row.is_default),
-    status: row.status,
-  }));
+  return rows.map((row) => {
+    const direct = storedDirect(db, row);
+    return {
+      id: row.id,
+      name: row.name,
+      adapter: row.adapter,
+      configured: Boolean(row.stream_ref),
+      directAvailable: Boolean(direct),
+      ...(direct && { playbackRevision: createHash("sha256").update(direct.url).digest("hex").slice(0, 16) }),
+      ...(direct?.scoped && { mediaOrigin: new URL(direct.url).origin }),
+      isDefault: Boolean(row.is_default),
+      status: row.status,
+    };
+  });
 }

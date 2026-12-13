@@ -16,6 +16,7 @@ export function getChaletState() {
   const has = (id: number | null) => shown.some(channel => channel.id === id);
   return {
     channels: shown,
+    mediaOrigins: [...new Set(shown.flatMap(channel => channel.mediaOrigin ? [channel.mediaOrigin] : []))].sort(),
     audioChannelId: has(control.audioChannelId) ? control.audioChannelId : null,
     focusChannelId: has(control.focusChannelId) ? control.focusChannelId : shown[0]?.id ?? null,
     layoutMode: control.layoutMode,

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { DisplayViewShell } from "@/components/ski/DisplayViewShell";
 import { getDisplayView } from "@/lib/control/display-view";
 import { boot } from "@/lib/boot";
@@ -10,5 +11,6 @@ export const metadata = { title: "Newsroom55 | Chalet" };
 
 export default async function ChaletPage() {
   await boot();
-  return <DisplayViewShell initial={getDisplayView()} showFullscreen><ChaletPlayer initial={getChaletState()} /></DisplayViewShell>;
+  const mediaScope = (await headers()).get("x-newsroom-tv-media-scope")?.split(" ");
+  return <DisplayViewShell initial={getDisplayView()} showFullscreen><ChaletPlayer initial={getChaletState()} mediaScope={mediaScope} /></DisplayViewShell>;
 }

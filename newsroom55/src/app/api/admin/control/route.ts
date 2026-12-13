@@ -14,6 +14,7 @@ import {
   type RoomOsAction,
 } from "@/lib/roomos/client";
 import { CHALET_VOLUME, getChaletVolume } from "@/lib/control/chalet";
+import { prepareCatalogChannel, readyCatalogChannel } from "@/lib/video/remote-catalog.mjs";
 import { requireAdmin } from "@/lib/security/auth";
 
 export const runtime = "nodejs";
@@ -28,6 +29,7 @@ const schema = z
       .max(4)
       .refine((ids) => new Set(ids).size === ids.length)
       .optional(),
+    catalogChannelId: z.number().int().positive().optional(),
     audioChannelId: z.number().int().positive().optional(),
     layoutMode: z.enum(["grid", "focus"]).optional(),
     focusChannelId: z.number().int().positive().optional(),
@@ -121,15 +123,23 @@ export async function PATCH(req: NextRequest) {
   const requestedIds =
     parsed.data.channelIds ??
     (parsed.data.channelId !== undefined ? [parsed.data.channelId] : current.channelIds);
+  const catalogId = parsed.data.catalogChannelId;
+  if (catalogId !== undefined && (
+    !parsed.data.channelIds?.includes(catalogId) ||
+    parsed.data.power || parsed.data.volume ||
+    !(await prepareCatalogChannel(getDb(), catalogId))
+  )) {
+    return NextResponse.json({ error: "Cette chaîne du catalogue n’est pas validée en lecture directe." }, { status: 409 });
+  }
   if (parsed.data.channelIds || parsed.data.channelId !== undefined) {
     const placeholders = requestedIds.map(() => "?").join(",");
     const rows = getDb()
       .prepare(
         `SELECT id FROM tv_channels
-         WHERE id IN (${placeholders}) AND enabled = 1
+         WHERE id IN (${placeholders}) AND (enabled = 1 OR id = ?)
            AND adapter = 'hls' AND stream_ref IS NOT NULL`,
       )
-      .all(...requestedIds) as { id: number }[];
+      .all(...requestedIds, catalogId ?? null) as { id: number }[];
     if (rows.length !== requestedIds.length) {
       return NextResponse.json(
         { error: "Every source must be an enabled and configured HLS channel" },
@@ -178,20 +188,27 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  const state = updateBoardControlState({
-    channelId: parsed.data.channelId,
-    channelIds: parsed.data.channelIds,
-    audioChannelId: parsed.data.audioChannelId,
-    layoutMode: parsed.data.layoutMode,
-    focusChannelId: parsed.data.focusChannelId,
-    muted: parsed.data.muted,
-    powerState: parsed.data.power
-      ? parsed.data.power === "standby"
-        ? "standby"
-        : parsed.data.power === "signage"
-          ? "halfwake"
-          : "active"
-      : undefined,
-  });
+  const db = getDb();
+  if (catalogId !== undefined && !readyCatalogChannel(db, catalogId)) {
+    return NextResponse.json({ error: "Le lien de cette chaîne a changé. Réessayez." }, { status: 409 });
+  }
+  const state = db.transaction(() => {
+    if (catalogId !== undefined) db.prepare("UPDATE tv_channels SET enabled = 1 WHERE id = ?").run(catalogId);
+    return updateBoardControlState({
+      channelId: parsed.data.channelId,
+      channelIds: parsed.data.channelIds,
+      audioChannelId: parsed.data.audioChannelId,
+      layoutMode: parsed.data.layoutMode,
+      focusChannelId: parsed.data.focusChannelId,
+      muted: parsed.data.muted,
+      powerState: parsed.data.power
+        ? parsed.data.power === "standby"
+          ? "standby"
+          : parsed.data.power === "signage"
+            ? "halfwake"
+            : "active"
+        : undefined,
+    });
+  })();
   return NextResponse.json({ ...state, tvVolume: getChaletVolume() });
 }

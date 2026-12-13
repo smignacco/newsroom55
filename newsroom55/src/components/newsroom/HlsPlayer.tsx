@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Hls from "hls.js";
+import Hls, { FetchLoader } from "hls.js";
 import type { PublicChannel } from "@/lib/video/player";
 import { hlsBufferProfile } from "@/lib/video/buffer-profile";
 import { HLS_HEALTH_CHECK_MS, hlsReconnectDelay, trackHlsProgress } from "@/lib/video/reconnect";
@@ -165,7 +165,7 @@ export function HlsPlayer({
             onState("error", "Source non compatible avec le direct.");
             return;
           }
-          const data = (await response.json()) as { playbackUrl?: string };
+          const data = (await response.json()) as { playbackUrl?: string; restrictedOrigin?: string };
           if (!active) return;
           if (!response.ok || !data.playbackUrl) {
             retry();
@@ -173,13 +173,29 @@ export function HlsPlayer({
           }
           video.crossOrigin = "anonymous";
           attached = true;
-          if (nativeHls) {
+          if (data.restrictedOrigin && !Hls.isSupported()) {
+            cleanup();
+            onState("error", "Ce navigateur ne peut pas lire cette source du catalogue.");
+            return;
+          }
+          if (nativeHls && !data.restrictedOrigin) {
             video.addEventListener("loadedmetadata", play, { once: true });
             video.src = data.playbackUrl;
             return;
           }
 
+          const boundOrigin = data.restrictedOrigin;
           hls = new Hls({
+            ...(boundOrigin && {
+              loader: FetchLoader,
+              fetchSetup: async (context, options: RequestInit) => {
+                const url = new URL(context.url);
+                if (url.origin !== boundOrigin || url.username || url.password) {
+                  throw new Error("Ressource HLS hors du serveur validé");
+                }
+                return new Request(url, { ...options, redirect: "error", credentials: "omit", referrerPolicy: "no-referrer" });
+              },
+            }),
             enableWorker: true,
             enableWebVTT: false,
             enableIMSC1: false,
@@ -217,7 +233,7 @@ export function HlsPlayer({
       current?.cleanup();
       onState("idle");
     };
-  }, [channel.id, concurrentStreams, onState, startDelayMs]);
+  }, [channel.id, channel.playbackRevision, concurrentStreams, onState, startDelayMs]);
 
   return (
     <video

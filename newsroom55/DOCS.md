@@ -128,4 +128,16 @@ conservés dans `/data`. Home Assistant arrête brièvement l’application pend
 sa sauvegarde afin de garantir une copie cohérente.
 
 Le premier build ARM64 sur un Raspberry Pi 4 peut prendre plusieurs minutes.
-Les flux HLS sont relayés sans transcodage.
+Les appareils chargent le HLS directement. Dans la télécommande, ouvrez une
+source pour chercher parmi les listes IPTV synchronisées par le Pi. Le Pi
+vérifie les nouvelles sources publiques au moment du choix, et conserve le
+résultat tant que le lien n’a pas changé. Si un lien utilisé change à la
+synchronisation, le Pi le revérifie. Il lit uniquement les manifestes et
+fait une requête courte sur un segment par variante.
+
+Une chaîne peut figurer au catalogue sans être jouable. Les liens privés,
+avec identifiants, non HTTPS et les formats non pris en charge ne sont pas
+chargés. Pour un nouvel hébergeur, le flux doit être HLS sur un seul domaine
+et permettre la lecture depuis un navigateur sans authentification,
+redirection ni en-têtes spéciaux. Un résultat positif ne garantit pas la
+disponibilité selon la région ou le codec.

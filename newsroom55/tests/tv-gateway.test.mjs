@@ -27,6 +27,11 @@ test("gateway serves the TV view and refuses private or write requests before up
   const seen = [];
   const source = createServer((req, res) => {
     seen.push({url:req.url,cookie:req.headers.cookie});
+    if (req.url === "/api/chalet/state") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({mediaOrigins: ["https://test-feed.example.com", "https://item.invalid; script-src *"]}));
+    }
+    if (req.url === "/chalet") assert.match(req.headers["x-newsroom-tv-media-scope"], /https:\/\/test-feed\.example\.com/);
     if (req.url.includes("redirect")) {
       res.writeHead(302,{location:"/api/doorbell/camera"});
       return res.end();
@@ -47,6 +52,8 @@ test("gateway serves the TV view and refuses private or write requests before up
   assert.doesNotMatch(page.headers.get("content-security-policy"), /\$\{mediaOrigins\}/);
   assert.doesNotMatch(page.headers.get("content-security-policy"), /connect-src[^;]* https:;/);
   assert.equal(page.headers.get("set-cookie"),null);
+  assert.match(page.headers.get("content-security-policy"), /https:\/\/test-feed\.example\.com/);
+  assert.doesNotMatch(page.headers.get("content-security-policy"), /item\.invalid/);
   assert.match(await page.text(),/CHALET/);
   assert.equal((await fetch(url+"/api/doorbell/camera")).status,404);
   assert.equal((await fetch(url+"/api/video/channels/1",{method:"POST"})).status,405);
@@ -56,7 +63,7 @@ test("gateway serves the TV view and refuses private or write requests before up
   assert.match(page.headers.get("content-security-policy") ?? "", /frame-src https:\/\/g1\.ipcamlive\.com;/);
   assert.equal((await fetch(url+"/api/video/proxy?token=abc.def")).status,404);
   assert.equal((await fetch(url+"/api/video/channels/1")).status,200);
-  assert.deepEqual(seen, ["/chalet","/api/video/channels/1"].map(url=>({url,cookie:undefined})));
+  assert.deepEqual(seen, ["/api/chalet/state","/chalet","/api/video/channels/1"].map(url=>({url,cookie:undefined})));
 });
 
 test("production preload keeps both listeners in the same Node process", async (t) => {

@@ -1,3 +1,4 @@
+import { prepareCatalogChannel } from "@/lib/video/remote-catalog.mjs";
 import { getDb } from "@/lib/database";
 import {
   discoverIptvPlaylists,
@@ -256,6 +257,7 @@ async function performIptvPlaylistSync(key: string): Promise<PlaylistSyncResult>
       .all(catalogSource) as ExistingChannel[];
     const byKey = new Map(existing.map((channel) => [channel.catalog_key, channel]));
     const used = new Set<number>();
+    const changedActiveIds: number[] = [];
 
     const insert = database.prepare(
       `INSERT INTO tv_channels (
@@ -276,6 +278,15 @@ async function performIptvPlaylistSync(key: string): Promise<PlaylistSyncResult>
        last_catalog_sync_at = ? WHERE id = ?`,
     );
 
+    const activeControl = database.prepare("SELECT channel_id, channel_ids FROM board_control WHERE id = 1")
+      .get() as { channel_id: number | null; channel_ids: string } | undefined;
+    let activeIds: number[] = [];
+    try {
+      const saved = JSON.parse(activeControl?.channel_ids ?? "[]");
+      if (Array.isArray(saved)) activeIds = saved.slice(0, 4);
+    } catch { /* Empty unless legacy slot below is available. */ }
+    if (!activeIds.length && activeControl?.channel_id) activeIds.push(activeControl.channel_id);
+    const active = new Set(activeIds);
     const result = database.transaction(() => {
       let imported = 0;
       let updated = 0;
@@ -305,7 +316,10 @@ async function performIptvPlaylistSync(key: string): Promise<PlaylistSyncResult>
           continue;
         }
         used.add(match.id);
-        if (match.stream_ref !== channel.streamUrl) sourceLinksUpdated += 1;
+        if (match.stream_ref !== channel.streamUrl) {
+          sourceLinksUpdated += 1;
+          if (active.has(match.id) && changedActiveIds.length < 4) changedActiveIds.push(match.id);
+        }
         update.run(
           channel.name,
           channel.adapter,
@@ -348,6 +362,8 @@ async function performIptvPlaylistSync(key: string): Promise<PlaylistSyncResult>
       return { imported, updated, sourceLinksUpdated, retired };
     })();
 
+    // Revalidate only sources currently used by a screen, not the whole catalogue.
+    for (const id of changedActiveIds) await prepareCatalogChannel(database, id);
     return {
       key,
       fetched: fetched.channels.length,

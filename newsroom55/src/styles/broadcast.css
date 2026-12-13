@@ -5005,3 +5005,43 @@ textarea {
   background: #a83224;
   font: 600 0.7rem/1 var(--font-plex-mono), monospace;
 }
+
+.remote-source-grid .remote-catalog {
+  grid-column: 1 / -1;
+}
+.remote-catalog {
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+}
+.remote-catalog label {
+  display: grid;
+  gap: .35rem;
+}
+.remote-catalog input {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid #416079;
+  border-radius: .55rem;
+  background: #071522;
+  color: #edf5fa;
+  padding: .5rem .65rem;
+  font-size: 1rem;
+}
+.remote-catalog ul {
+  max-height: min(19rem, 42vh);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.remote-catalog li button {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .45rem .65rem;
+}
+.remote-catalog small {
+  color: #aac2d5;
+}

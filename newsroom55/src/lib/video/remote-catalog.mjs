@@ -1,0 +1,69 @@
+import { storedDirect } from "./direct-catalog-state.mjs";
+import { probeCandidate, probeCatalogUrl } from "./catalog-probe.mjs";
+
+const activeProbes = new Map();
+const failures = new Map();
+
+export const activeCatalogCondition = "(c.catalog_source = 'iptv-org-ca' OR c.catalog_source LIKE 'iptv-org:%') AND c.status NOT IN ('catalog-removed', 'catalog-unsubscribed')";
+
+export function searchCatalog(db, query) {
+  const term = String(query || "").trim().slice(0, 80);
+  const rows = db.prepare(`
+    SELECT c.id, c.name, c.adapter, c.stream_ref, c.stream_referrer, c.group_title, c.catalog_source,
+      COALESCE(p.name, CASE WHEN c.catalog_source = 'iptv-org-ca' THEN 'Canada' END) AS playlist
+    FROM tv_channels c
+    LEFT JOIN iptv_playlists p ON c.catalog_source = 'iptv-org:' || p.playlist_key
+    WHERE (${activeCatalogCondition})
+      AND (instr(lower(c.name), lower(?)) > 0 OR instr(lower(coalesce(c.tvg_id,'')), lower(?)) > 0
+        OR instr(lower(coalesce(c.group_title,'')), lower(?)) > 0
+        OR instr(lower(coalesce(p.name,'')), lower(?)) > 0)
+    ORDER BY c.enabled DESC, c.name COLLATE NOCASE, c.id
+    LIMIT 51`).all(term, term, term, term);
+  return {
+    more: rows.length > 50,
+    channels: rows.slice(0, 50).map(row => ({
+      id: row.id, name: row.name, group: row.group_title, playlist: row.playlist,
+      direct: storedDirect(db, row) ? "ready" : row.adapter === "hls" && probeCandidate(row.stream_ref || "", row.stream_referrer) ? "unverified" : "unsupported",
+    })),
+  };
+}
+
+function catalogRow(db, id) {
+  return db.prepare(`
+    SELECT c.id, c.adapter, c.stream_ref, c.stream_referrer, c.catalog_source FROM tv_channels c
+    WHERE c.id = ? AND ${activeCatalogCondition} AND c.adapter = 'hls'`).get(id);
+}
+
+export function readyCatalogChannel(db, id) {
+  const row = catalogRow(db, id);
+  return Boolean(row && storedDirect(db, row));
+}
+
+export async function prepareCatalogChannel(db, id) {
+  const row = catalogRow(db, id);
+  if (!row) return false;
+  if (storedDirect(db, row)) return true;
+  const url = probeCandidate(row.stream_ref || "", row.stream_referrer);
+  if (!url) return false;
+  const key = row.id + ":" + url.href;
+  if (activeProbes.has(key)) return activeProbes.get(key);
+  if (activeProbes.size >= 2 || (failures.get(key) ?? 0) > Date.now()) return false;
+  const pending = (async () => {
+    try {
+      await probeCatalogUrl(url);
+      const fresh = catalogRow(db, id);
+      if (fresh?.stream_ref !== row.stream_ref || fresh.stream_referrer !== row.stream_referrer) return false;
+      db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+        .run("iptv_direct_" + id, row.stream_ref);
+      return true;
+    } catch {
+      if (failures.size >= 256) failures.delete(failures.keys().next().value);
+      failures.set(key, Date.now() + 60_000);
+      return false;
+    } finally {
+      activeProbes.delete(key);
+    }
+  })();
+  activeProbes.set(key, pending);
+  return pending;
+}

@@ -2,6 +2,7 @@
 
 import type { DisplayView } from "@/lib/control/display-view";
 import { useEffect, useState } from "react";
+import { CatalogPicker, type CatalogChoice } from "./CatalogPicker";
 import Link from "next/link";
 import type { BoardControlState } from "@/lib/control/state";
 import { nextRemotePowerControl } from "@/lib/control/remote";
@@ -47,7 +48,7 @@ type Action =
 export function RemoteControl({
   csrf,
   initialState,
-  channels,
+  channels: initialChannels,
   initialHealth,
   stories,
 }: {
@@ -57,6 +58,8 @@ export function RemoteControl({
   initialHealth: HealthDisplaySettings;
   stories: NewsStory[];
 }) {
+  const [channels, setChannels] = useState(initialChannels);
+  const [catalogSlot, setCatalogSlot] = useState<number | null>(null);
   const [state, setState] = useState<RemoteControlState>(initialState);
   const [health, setHealth] = useState(initialHealth);
   const [pending, setPending] = useState<Action | null>(null);
@@ -118,14 +121,16 @@ export function RemoteControl({
         | null;
       if (!response.ok) {
         setError(data && "error" in data && data.error ? data.error : "La commande a échoué.");
-        return;
+        return false;
       }
       setState(current => ({ ...current, ...data as RemoteControlState }));
       setConnected(true);
       setLastSyncedAt(new Date());
       if (success) setNotice(success);
+      return true;
     } catch {
       setError("Impossible de joindre le serveur.");
+      return false;
     } finally {
       setPending(null);
     }
@@ -208,9 +213,13 @@ export function RemoteControl({
     );
   }
 
-  function setSource(slot: number, channelId: number) {
+  async function setSource(slot: number, channelId: number, choice?: CatalogChoice) {
     const next = [...selectedIds];
     const duplicate = next.indexOf(channelId);
+    if (duplicate >= 0 && slot === next.length) {
+      setError("Cette chaîne est déjà affichée. Choisis une autre chaîne pour ajouter une source.");
+      return;
+    }
     if (duplicate >= 0 && duplicate !== slot) {
       [next[slot], next[duplicate]] = [next[duplicate], next[slot]];
     } else {
@@ -224,11 +233,18 @@ export function RemoteControl({
       state.focusChannelId !== null && next.includes(state.focusChannelId)
         ? state.focusChannelId
         : next[0];
-    void update(
-      { channelIds: next, audioChannelId, focusChannelId },
+    const applied = await update(
+      { channelIds: next, audioChannelId, focusChannelId, ...(choice ? { catalogChannelId: choice.id } : {}) },
       `source-${slot}`,
       `Source ${slot + 1} mise à jour.`,
     );
+    if (applied && choice) {
+      setChannels(current => current.some(channel => channel.id === choice.id) ? current : [
+        ...current, { id: choice.id, name: choice.name, adapter: "hls", configured: true,
+          directAvailable: true, isDefault: false, status: "catalogued-unverified" },
+      ]);
+      setCatalogSlot(null);
+    }
   }
   return (
     <main className="remote-shell">
@@ -490,18 +506,11 @@ export function RemoteControl({
                   <span>SOURCE {slot + 1}</span>
                   <strong>{channel?.name ?? "Chaîne indisponible"}</strong>
                 </div>
-                <select
-                  aria-label={`Chaîne de la source ${slot + 1}`}
-                  value={channelId}
-                  disabled={pending !== null}
-                  onChange={(event) => setSource(slot, Number(event.target.value))}
-                >
-                  {channels.map((candidate) => (
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.name}{candidate.directAvailable === false ? " · direct indisponible" : ""}
-                    </option>
-                  ))}
-                </select>
+                <button type="button" aria-label={`Changer la chaîne de la source ${slot + 1}`}
+                  aria-expanded={catalogSlot === slot} disabled={pending !== null}
+                  onClick={() => setCatalogSlot(catalogSlot === slot ? null : slot)}>
+                  {pending === `source-${slot}` && catalogSlot === slot ? "Vérification du direct…" : "Changer de chaîne"}
+                </button>
                 <div className="remote-source-actions">
                   <button
                     type="button"
@@ -536,10 +545,23 @@ export function RemoteControl({
                     Focus
                   </button>
                 </div>
+                {catalogSlot === slot && <CatalogPicker slot={slot} disabled={pending !== null}
+                  onClose={() => setCatalogSlot(null)} onSelect={choice => void setSource(slot, choice.id, choice)} />}
               </article>
             );
           })}
         </div>
+        {selectedIds.length < 4 && (
+          <div className="remote-source-grid">
+            <button type="button" disabled={pending !== null} aria-expanded={catalogSlot === selectedIds.length}
+              onClick={() => setCatalogSlot(catalogSlot === selectedIds.length ? null : selectedIds.length)}>
+              {pending === `source-${selectedIds.length}` ? "Vérification du direct…" : "Ajouter une source IPTV"}
+            </button>
+            {catalogSlot === selectedIds.length && <CatalogPicker slot={selectedIds.length} disabled={pending !== null}
+              onClose={() => setCatalogSlot(null)}
+              onSelect={choice => void setSource(selectedIds.length, choice.id, choice)} />}
+          </div>
+        )}
       </section>
 
       <section

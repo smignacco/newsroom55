@@ -89,10 +89,10 @@ Implemented:
 - Searchable channel catalogue; imported channels are disabled by default
 - Admin selection of the channels exposed to the dashboard, plus one optional default
 
-Four simultaneous HLS decoders increase network, CPU, GPU, and proxy load roughly with the selected stream bitrates. The interface is implemented and browser-tested, but sustained four-stream decoding on the Cisco Board Pro 55 G2 must be validated with the actual channels and RoomOS release. Reduce the layout to one or two sources if frames drop or the Web Engine reloads.
+Four simultaneous HLS decoders increase network, CPU and GPU load roughly with the selected stream bitrates. The interface is implemented and browser-tested, but sustained four-stream decoding on the Cisco Board Pro 55 G2 must be validated with the actual channels and RoomOS release. Reduce the layout to one or two sources if frames drop or the Web Engine reloads.
 - Channel records in `/admin` with adapter choice (`hls`, `webrtc`, `rtmp`, `rtsp`)
 - One active HLS stream at a time, using native HLS when available and bundled HLS.js otherwise
-- Direct browser playback from a limited set of public HTTPS CDNs; other feeds are not proxied
+- Direct browser playback from known public HTTPS sources or catalog entries that pass an on-selection browser compatibility probe; no feeds are proxied
 - Upstream stream URLs remain server-side; the browser receives expiring proxy URLs
 - Clear loading, unsupported-format, network/geoblock, and codec error states
 
@@ -117,7 +117,7 @@ Documented in `docs/roomos-setup.md`. The owner confirmed basic signage and vide
 - CSRF via session claim + `X-CSRF-Token` on mutations.
 - `/remote` uses the same 12-hour admin session and is intended only for the trusted local LAN.
 - SSRF: http(s) only, no URL userinfo, blocks link-local metadata hosts. Private LAN RSS is allowed on purpose.
-- HLS proxy tokens are HMAC-signed and expire; proxy requests require an enabled iptv-org channel and reject private/reserved playback destinations after DNS resolution.
+- New IPTV sources are checked from the subscribed catalogue: public IPv4 DNS answers only, pinned TLS connection, bounded requests, no redirects, credentials or cross-origin manifest dependencies. TV access uses a read-only gateway with an exact media-origin policy.
 - `SESSION_SECRET` and API keys are environment variables on the workstation, not a KMS.
 
 ## Fonts / licenses
