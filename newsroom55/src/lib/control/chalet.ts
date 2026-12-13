@@ -1,5 +1,5 @@
-import { getDb, getSetting } from "@/lib/database";
-import type { PublicChannel } from "@/lib/video/player";
+import { getSetting } from "@/lib/database";
+import { publicChannels } from "@/lib/video/player";
 import { getBoardControlState } from "./state";
 import { clampBoardVolume } from "./volume";
 
@@ -9,15 +9,7 @@ export function getChaletVolume() {
 }
 
 export function getChaletState() {
-  const rows = getDb().prepare(`
-    SELECT id, name, is_default FROM tv_channels
-    WHERE enabled = 1 AND adapter = 'hls' AND stream_ref IS NOT NULL
-      AND (catalog_source = 'iptv-org-ca' OR catalog_source LIKE 'iptv-org:%')
-    ORDER BY is_default DESC, id ASC
-  `).all() as {id: number; name: string; is_default: number}[];
-  const channels: PublicChannel[] = rows.map(({ id, name, is_default }) => ({
-    id, name, adapter: "hls", configured: true, isDefault: Boolean(is_default), status: "ready",
-  }));
+  const channels = publicChannels().filter(channel => channel.adapter === "hls" && channel.configured);
   const control = getBoardControlState();
   const selected = control.channelIds.flatMap(id => channels.find(channel => channel.id === id) ?? []);
   const shown = selected.length ? selected : channels.slice(0, 4);

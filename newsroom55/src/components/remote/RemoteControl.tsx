@@ -184,9 +184,10 @@ export function RemoteControl({
   function setLayout(count: number) {
     const next = fillChannelIds(
       selectedIds,
-      channels.map((channel) => channel.id),
+      channels.filter((channel) => channel.directAvailable !== false).map((channel) => channel.id),
       count,
     );
+    if (!next.length) return;
     const audioChannelId =
       state.audioChannelId !== null && next.includes(state.audioChannelId)
         ? state.audioChannelId
@@ -497,7 +498,7 @@ export function RemoteControl({
                 >
                   {channels.map((candidate) => (
                     <option key={candidate.id} value={candidate.id}>
-                      {candidate.name}
+                      {candidate.name}{candidate.directAvailable === false ? " · direct indisponible" : ""}
                     </option>
                   ))}
                 </select>

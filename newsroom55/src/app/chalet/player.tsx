@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HlsPlayer, type PlaybackState } from "@/components/newsroom/HlsPlayer";
 import type { ChaletState } from "@/lib/control/chalet";
 import type { PublicChannel } from "@/lib/video/player";
@@ -9,10 +9,15 @@ import styles from "./tv.module.css";
 function Feed({ channel, muted, count, volume, index }: {channel: PublicChannel; muted: boolean; count: number; volume: number; index: number}) {
   const [startDelayMs] = useState(() => index * 750);
   const [state, setState] = useState<PlaybackState>("loading");
+  const [detail, setDetail] = useState("");
+  const onState = useCallback((next: PlaybackState, message = "") => {
+    setState(next);
+    setDetail(message);
+  }, []);
   return <>
-    <HlsPlayer channel={channel} muted={muted} volume={volume} concurrentStreams={count} startDelayMs={startDelayMs} onState={setState} />
+    <HlsPlayer channel={channel} muted={muted} volume={volume} concurrentStreams={count} startDelayMs={startDelayMs} onState={onState} />
     {state !== "playing" && <span className={styles.status} role="status">
-      {state === "error" ? "Signal indisponible" : "Connexion…"}
+      {state === "error" ? (detail || "Signal indisponible") : "Connexion…"}
     </span>}
   </>;
 }

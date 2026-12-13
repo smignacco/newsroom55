@@ -92,7 +92,7 @@ Implemented:
 Four simultaneous HLS decoders increase network, CPU, GPU, and proxy load roughly with the selected stream bitrates. The interface is implemented and browser-tested, but sustained four-stream decoding on the Cisco Board Pro 55 G2 must be validated with the actual channels and RoomOS release. Reduce the layout to one or two sources if frames drop or the Web Engine reloads.
 - Channel records in `/admin` with adapter choice (`hls`, `webrtc`, `rtmp`, `rtsp`)
 - One active HLS stream at a time, using native HLS when available and bundled HLS.js otherwise
-- Same-origin signed proxy for manifests, variants, segments, keys, redirects, range requests, and required referrer headers
+- Direct browser playback from a limited set of public HTTPS CDNs; other feeds are not proxied
 - Upstream stream URLs remain server-side; the browser receives expiring proxy URLs
 - Clear loading, unsupported-format, network/geoblock, and codec error states
 

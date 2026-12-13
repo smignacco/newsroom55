@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 1.0.0-ha.41
+
+- Les chaînes compatibles jouent directement depuis le diffuseur au chalet
+  et sur le Cisco Board. Le Pi ne relaie plus la vidéo des chaînes d’info.
+- La télécommande conserve la disposition et signale les sources non
+  compatibles avec le direct. Ski Garceau et la caméra d’entrée ne changent pas.
+
 ## 1.0.0-ha.40
 
 - Affiche Ski Garceau sur fond noir, sans accents bleus.

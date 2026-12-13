@@ -103,7 +103,7 @@ In `/admin` → **Television**, select one or more verified playlist files from 
 
 Repository checks use the playlist ETag and only process changed content. Existing station rows are updated in place by stable catalogue identity, so an enabled station keeps its selection when its source URL changes. New stations remain disabled. A station removed from its source list is disabled and marked for attention rather than silently retaining a stale source.
 
-Select one or more HLS entries and optionally set a default. The dashboard starts one selected stream muted through its same-origin signed proxy. A successful Chromium test does not prove that every upstream stream or the RoomOS Web Engine will work; follow `docs/roomos-setup.md` on the Board.
+Select one or more HLS entries and optionally set a default. The dashboard starts one selected stream muted directly from a compatible public source. A successful Chromium test does not prove that every upstream stream or the RoomOS Web Engine will work; follow `docs/roomos-setup.md` on the Board.
 
 Do not expose `/admin` beyond your LAN. The login is a hashed password, not a substitute for network isolation.
 

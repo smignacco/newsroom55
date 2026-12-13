@@ -98,7 +98,7 @@ The current count is used as a baseline on first connection.
 
 - Do not turn off certificate checks on the Board to simplify lab HTTPS.
 - Use a certificate the Board trusts (private CA installed on the device, or a public CA).
-- Mixed content is not used by the page: fonts and HLS.js are bundled. The server fetches an enabled upstream HLS source and presents it to the Board through a same-origin signed proxy.
+- Mixed content is not used by the page: fonts and HLS.js are bundled. The Board fetches a compatible public HLS stream directly from its publisher; publisher CORS and codec support are required.
 
 ## 6. Checks on the real device (not done here)
 

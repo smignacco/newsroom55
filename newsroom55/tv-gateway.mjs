@@ -1,11 +1,14 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { directMediaOrigins } from "./src/lib/video/direct-playback.mjs";
+
+const mediaOrigins = directMediaOrigins.join(" ");
 
 const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data:; object-src 'none'; frame-src https://g1.ipcamlive.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "content-security-policy": `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: ${mediaOrigins}; connect-src 'self' ${mediaOrigins}; worker-src 'self' blob:; img-src 'self' data:; object-src 'none'; frame-src https://g1.ipcamlive.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
 };
 
 export function destination(requestTarget) {
@@ -20,12 +23,6 @@ export function destination(requestTarget) {
   if (/^\/api\/video\/channels\/[1-9][0-9]*$/.test(path) && !target.search) return path;
   if ((path === "/api/chalet/public" || path === "/api/display/view" || path === "/api/ski/garceau") && !target.search) return path;
   if (path === "/api/chalet/state" && !target.search) return path;
-  if (path === "/api/video/proxy") {
-    const token = target.searchParams.get("token");
-    if ([...target.searchParams.keys()].length === 1 && token && /^[A-Za-z0-9_.~-]{1,12000}$/.test(token)) {
-      return `${path}?token=${encodeURIComponent(token)}`;
-    }
-  }
   return null;
 }
 
@@ -45,10 +42,8 @@ export function makeGateway(upstream) {
     const timer = setTimeout(abort, 30_000);
     try {
       const target = new URL(path, upstream);
-      const range = req.headers.range;
       const upstreamReply = await fetch(target, {
         method: req.method, redirect: "manual", signal: controller.signal,
-        headers: range && /^bytes=[0-9]*-[0-9]*$/.test(range) ? {range} : {},
       });
       if (upstreamReply.status >= 300 && upstreamReply.status < 400) {
         await upstreamReply.body?.cancel();
@@ -58,10 +53,6 @@ export function makeGateway(upstream) {
       for (const header of ["content-type", "content-range", "accept-ranges", "cache-control"]) {
         const value = upstreamReply.headers.get(header);
         if (value) headers[header] = value;
-      }
-      if (path.startsWith("/api/video/proxy?") && /html|javascript|svg|xml/i.test(headers["content-type"] ?? "")) {
-        await upstreamReply.body?.cancel();
-        return send(502, "Unexpected media type");
       }
       res.writeHead(upstreamReply.status, headers);
       if (!upstreamReply.body) return res.end();

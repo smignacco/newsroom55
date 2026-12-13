@@ -41,6 +41,7 @@ vi.mock("hls.js", () => ({
 }));
 
 class FakeVideo extends EventTarget {
+  dataset: Record<string,string> = {};
   currentTime = 0;
   src = "";
   paused = true;
@@ -73,7 +74,7 @@ let cleanups: Array<() => void>;
 let requests: Array<{ url: string; signal: AbortSignal }>;
 let respond: (url: string, attempt: number) => Promise<Response>;
 const flush = () => vi.advanceTimersByTimeAsync(0);
-const freshUrl = (attempt: number) => Promise.resolve(new Response(JSON.stringify({ playbackUrl: `/proxy?token=${attempt}` })));
+const freshUrl = (attempt: number) => Promise.resolve(new Response(JSON.stringify({ playbackUrl: `https://video.example/live/${attempt}` })));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -97,7 +98,7 @@ afterEach(() => {
 });
 
 describe("HLS tile recovery", () => {
-  it("reacquires a signed URL after a fatal error and leaves the other tile alone", async () => {
+  it("reacquires a direct URL after a fatal error and leaves the other tile alone", async () => {
     const one = mount(1, false, false);
     const two = mount(2);
     await flush();
@@ -113,11 +114,26 @@ describe("HLS tile recovery", () => {
     ]);
     expect(first.destroy).toHaveBeenCalledTimes(1);
     expect(second.destroy).not.toHaveBeenCalled();
-    expect(harness.players[2].manifest).toContain("token=3");
+    expect(harness.players[2].manifest).toContain("/live/3");
     harness.players[2].emit("manifest");
     expect(one.onState).toHaveBeenLastCalledWith("playing");
     expect(two.onState).toHaveBeenLastCalledWith("playing");
     expect([one.video.muted, one.video.volume]).toEqual([false, 0.35]);
+  });
+
+  it("shows a non-compatible source without retrying it or affecting other tiles", async () => {
+    respond = (url, attempt) => url.endsWith("/11")
+      ? Promise.resolve(new Response(null,{status:409})) : freshUrl(attempt);
+    const failed = mount(11);
+    const peer = mount(12);
+    await flush();
+    harness.players[0].emit("manifest");
+    peer.video.currentTime = 10;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(failed.onState).toHaveBeenLastCalledWith("error","Source non compatible avec le direct.");
+    expect(peer.video.dataset.transport).toBe("direct");
+    expect(requests.map(x=>x.url)).toEqual(["/api/video/channels/11","/api/video/channels/12"]);
+    expect(harness.players[0].destroy).not.toHaveBeenCalled();
   });
 
   it("recovers a native stream that silently freezes without any media error", async () => {
@@ -131,7 +147,7 @@ describe("HLS tile recovery", () => {
     expect(requests).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(4_000);
     expect(requests).toHaveLength(2);
-    expect(slot.video.src).toBe("/proxy?token=2");
+    expect(slot.video.src).toBe("https://video.example/live/2");
     slot.video.dispatchEvent(new Event("loadedmetadata"));
     expect(slot.onState).toHaveBeenLastCalledWith("playing");
   });
@@ -144,10 +160,10 @@ describe("HLS tile recovery", () => {
     const slot = mount(4, true);
     await vi.advanceTimersByTimeAsync(32_000);
     expect(requests[0].signal.aborted).toBe(true);
-    expect(slot.video.src).toBe("/proxy?token=2");
+    expect(slot.video.src).toBe("https://video.example/live/2");
     resolveStale(await freshUrl(1));
     await flush();
-    expect(slot.video.src).toBe("/proxy?token=2");
+    expect(slot.video.src).toBe("https://video.example/live/2");
   });
 
   it("recovers from a fetch rejection and stops scheduled retries on unmount", async () => {

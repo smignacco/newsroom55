@@ -97,6 +97,7 @@ export function HlsPlayer({
       const showPlaying = () => {
         if (!active || showingPlayback) return;
         showingPlayback = true;
+        if (video) video.dataset.transport = "direct";
         onState("playing");
       };
       const onWaiting = () => {
@@ -127,6 +128,7 @@ export function HlsPlayer({
         active = false;
         controller.abort();
         clearInterval(check);
+        delete video.dataset.transport;
         document.removeEventListener("visibilitychange", onVisible);
         document.removeEventListener("pointerdown", resume, true);
         video.removeEventListener("playing", onPlaying);
@@ -138,6 +140,7 @@ export function HlsPlayer({
         hls?.destroy();
         video.pause();
         video.removeAttribute("src");
+        video.removeAttribute("crossorigin");
         video.load();
       }
 
@@ -151,17 +154,24 @@ export function HlsPlayer({
 
       void (async () => {
         try {
-          // Reacquire the signed URL on every attempt, including after expiry.
+          // Recheck the public source after a disconnect. Never relay media through the Pi.
           const response = await fetch(`/api/video/channels/${channel.id}`, {
             cache: "no-store",
             signal: controller.signal,
           });
+          if (!active) return;
+          if ([404, 409].includes(response.status)) {
+            cleanup();
+            onState("error", "Source non compatible avec le direct.");
+            return;
+          }
           const data = (await response.json()) as { playbackUrl?: string };
           if (!active) return;
           if (!response.ok || !data.playbackUrl) {
             retry();
             return;
           }
+          video.crossOrigin = "anonymous";
           attached = true;
           if (nativeHls) {
             video.addEventListener("loadedmetadata", play, { once: true });

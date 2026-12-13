@@ -1,3 +1,4 @@
+import { directPlaybackUrl } from "@/lib/video/direct-playback.mjs";
 import { getDb } from "@/lib/database";
 
 export type VideoAdapterId = "none" | "hls" | "rtmp" | "rtsp" | "webrtc";
@@ -7,6 +8,7 @@ export type PublicChannel = {
   name: string;
   adapter: VideoAdapterId;
   configured: boolean;
+  directAvailable?: boolean;
   isDefault: boolean;
   status: string;
 };
@@ -29,13 +31,15 @@ export const ADAPTERS: PlayerAdapter[] = [
 export function publicChannels(): PublicChannel[] {
   const rows = getDb()
     .prepare(
-      `SELECT id, name, adapter, stream_ref, is_default, status FROM tv_channels WHERE enabled = 1 ORDER BY is_default DESC, id ASC`,
+      `SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source, is_default, status FROM tv_channels WHERE enabled = 1 ORDER BY is_default DESC, id ASC`,
     )
     .all() as {
     id: number;
     name: string;
     adapter: VideoAdapterId;
     stream_ref: string | null;
+    stream_referrer: string | null;
+    catalog_source: string | null;
     is_default: number;
     status: string;
   }[];
@@ -44,6 +48,9 @@ export function publicChannels(): PublicChannel[] {
     name: row.name,
     adapter: row.adapter,
     configured: Boolean(row.stream_ref),
+    directAvailable: row.adapter === "hls" && !!row.stream_ref &&
+      (row.catalog_source === "iptv-org-ca" || row.catalog_source?.startsWith("iptv-org:") === true) &&
+      Boolean(directPlaybackUrl(row.stream_ref, row.stream_referrer)),
     isDefault: Boolean(row.is_default),
     status: row.status,
   }));

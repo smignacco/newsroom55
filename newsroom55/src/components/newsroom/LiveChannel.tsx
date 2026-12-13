@@ -432,7 +432,7 @@ export function LiveChannel({
                         : channel.name}
                   </div>
                   <div className="nr-wait-sub">
-                    {channelPlayback.message || "HLS sécurisé"}
+                    {channelPlayback.message || "HLS direct"}
                   </div>
                 </div>
                 <div className="nr-multiview-label">

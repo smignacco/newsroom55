@@ -17,7 +17,10 @@ test("route allowlist excludes Home Assistant, camera, private dashboard and con
   }
   assert.equal(destination("/_next/static/chunks/main.js"), "/_next/static/chunks/main.js");
   assert.equal(destination("/api/video/channels/1"), "/api/video/channels/1");
-  assert.equal(destination("/api/video/proxy?token=abc.def"), "/api/video/proxy?token=abc.def");
+  assert.equal(destination("/api/video/channels/1?prefer=direct"), null);
+  assert.equal(destination("/api/video/channels/1?prefer=direct&x=1"), null);
+  assert.equal(destination("/api/video/channels/1?prefer=anything"), null);
+  assert.equal(destination("/api/video/proxy?token=abc.def"), null);
 });
 
 test("gateway serves the TV view and refuses private or write requests before upstream", async (t) => {
@@ -40,6 +43,9 @@ test("gateway serves the TV view and refuses private or write requests before up
   assert.equal(await (await fetch(url+"/healthz")).text(), "OK");
   const page = await fetch(url,{headers:{cookie:"private=never"}});
   assert.equal(page.status,200);
+  assert.match(page.headers.get("content-security-policy"), /connect-src 'self' https:\/\/rcavlive\.akamaized\.net /);
+  assert.doesNotMatch(page.headers.get("content-security-policy"), /\$\{mediaOrigins\}/);
+  assert.doesNotMatch(page.headers.get("content-security-policy"), /connect-src[^;]* https:;/);
   assert.equal(page.headers.get("set-cookie"),null);
   assert.match(await page.text(),/CHALET/);
   assert.equal((await fetch(url+"/api/doorbell/camera")).status,404);
@@ -48,9 +54,9 @@ test("gateway serves the TV view and refuses private or write requests before up
   assert.equal((await fetch(url+"/api/display/view",{method:"PATCH"})).status,405);
   assert.equal((await fetch(url+"/api/admin/control",{method:"PATCH"})).status,405);
   assert.match(page.headers.get("content-security-policy") ?? "", /frame-src https:\/\/g1\.ipcamlive\.com;/);
-  assert.equal(await (await fetch(url+"/api/video/proxy?token=abc.def")).text(),"#EXTM3U");
-  assert.equal((await fetch(url+"/api/video/proxy?token=redirect")).status,502);
-  assert.deepEqual(seen, ["/chalet","/api/video/proxy?token=abc.def","/api/video/proxy?token=redirect"].map(url=>({url,cookie:undefined})));
+  assert.equal((await fetch(url+"/api/video/proxy?token=abc.def")).status,404);
+  assert.equal((await fetch(url+"/api/video/channels/1")).status,200);
+  assert.deepEqual(seen, ["/chalet","/api/video/channels/1"].map(url=>({url,cookie:undefined})));
 });
 
 test("production preload keeps both listeners in the same Node process", async (t) => {

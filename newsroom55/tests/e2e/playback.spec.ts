@@ -4,7 +4,7 @@ import path from "path";
 
 const media = process.env.SCREENSHOT_DIR || path.resolve("/cursor/stores/self/media");
 
-test("plays one enabled HLS channel through the signed proxy", async ({ page }) => {
+test("plays one enabled HLS channel directly from the publisher", async ({ page }) => {
   test.skip(process.env.PLAYBACK_SMOKE !== "1", "Run only with a temporary enabled smoke-test channel");
   fs.mkdirSync(media, { recursive: true });
   await page.setViewportSize({ width: 1920, height: 1080 });

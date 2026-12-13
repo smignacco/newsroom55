@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { boot } from "@/lib/boot";
 import { getDb } from "@/lib/database";
-import { signPlaybackUrl } from "@/lib/video/hls-proxy";
+import { directPlaybackUrl } from "@/lib/video/direct-playback.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,11 +39,15 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ error: "This channel does not use a supported HLS stream" }, { status: 409 });
   }
 
-  const token = signPlaybackUrl(channel.id, channel.stream_ref, channel.stream_referrer);
+  const direct = directPlaybackUrl(channel.stream_ref, channel.stream_referrer);
+  if (!direct) return NextResponse.json(
+    { error: "Source non compatible avec le direct." }, { status: 409 },
+  );
+
   return NextResponse.json(
     {
       channel: { id: channel.id, name: channel.name },
-      playbackUrl: `/api/video/proxy?token=${encodeURIComponent(token)}`,
+      playbackUrl: direct,
       mode: "hls",
       compatibility: "unverified",
     },

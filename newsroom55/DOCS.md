@@ -40,6 +40,15 @@ rotation; appuyez sur **Rotation auto** pour la reprendre.
 **Newsroom** rétablit les chaînes précédentes. La vue chalet affiche aussi les
 manchettes et les indices publics, sans les sections privées du Board.
 
+## Lecture directe des chaînes
+
+Les vues Board et Chalet utilisent la même sélection et les mêmes commandes
+qu’avant. Pour les chaînes compatibles, le navigateur charge la vidéo directement
+chez le diffuseur. Le port principal et le port Chalet ne font pas transiter
+les segments de ces chaînes. Une source non compatible reste visible dans la
+télécommande avec la mention « direct indisponible »; choisissez une autre
+source. Les webcams Ski Garceau et la caméra privée à la sonnette ne changent pas.
+
 ## Activity & Sleep Pulse
 
 Le module personnel est facultatif et désactivé par défaut.
