@@ -1,9 +1,8 @@
 "use client";
 
 import type { DisplayView } from "@/lib/control/display-view";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CatalogPicker, type CatalogChoice } from "./CatalogPicker";
-import Link from "next/link";
 import type { BoardControlState } from "@/lib/control/state";
 import { nextRemotePowerControl } from "@/lib/control/remote";
 import { fillChannelIds } from "@/lib/control/layout";
@@ -51,12 +50,20 @@ export function RemoteControl({
   channels: initialChannels,
   initialHealth,
   stories,
+  apiBase = "",
+  embedded = false,
+  footer,
+  onUnauthorized,
 }: {
   csrf: string;
   initialState: RemoteControlState;
   channels: PublicChannel[];
   initialHealth: HealthDisplaySettings;
   stories: NewsStory[];
+  apiBase?: string;
+  embedded?: boolean;
+  footer?: ReactNode;
+  onUnauthorized?: () => void;
 }) {
   const [channels, setChannels] = useState(initialChannels);
   const [catalogSlot, setCatalogSlot] = useState<number | null>(null);
@@ -74,9 +81,10 @@ export function RemoteControl({
     let cancelled = false;
     const sync = async () => {
       try {
-        const response = await fetch("/api/admin/control", {
+        const response = await fetch(`${apiBase}/api/admin/control`, {
           cache: "no-store",
         });
+        if (response.status === 401) { if (!cancelled) onUnauthorized?.(); return; }
         if (!response.ok) throw new Error("sync failed");
         const next = (await response.json()) as RemoteControlState;
         if (!cancelled) {
@@ -97,7 +105,7 @@ export function RemoteControl({
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [pending]);
+  }, [pending, apiBase, onUnauthorized]);
 
   useEffect(() => {
     if (!notice) return;
@@ -110,7 +118,7 @@ export function RemoteControl({
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/admin/control", {
+      const response = await fetch(`${apiBase}/api/admin/control`, {
         method: "PATCH",
         headers: { "content-type": "application/json", "x-csrf-token": csrf },
         body: JSON.stringify(payload),
@@ -120,6 +128,7 @@ export function RemoteControl({
         | { error?: string }
         | null;
       if (!response.ok) {
+        if (response.status === 401) onUnauthorized?.();
         setError(data && "error" in data && data.error ? data.error : "La commande a échoué.");
         return false;
       }
@@ -142,7 +151,7 @@ export function RemoteControl({
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/admin/health", {
+      const response = await fetch(`${apiBase}/api/admin/health`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-csrf-token": csrf },
         body: JSON.stringify({ settings: { [key]: value } }),
@@ -151,11 +160,12 @@ export function RemoteControl({
         | { error?: string }
         | null;
       if (!response.ok) {
+        if (response.status === 401) onUnauthorized?.();
         setError(data?.error || "La configuration n’a pas pu être enregistrée.");
         return;
       }
       setHealth((current) => ({ ...current, [key]: value }));
-      const reload = await fetch("/api/admin/control", {
+      const reload = await fetch(`${apiBase}/api/admin/control`, {
         method: "PATCH",
         headers: { "content-type": "application/json", "x-csrf-token": csrf },
         body: JSON.stringify({ displayCommand: "reload" }),
@@ -247,10 +257,10 @@ export function RemoteControl({
     }
   }
   return (
-    <main className="remote-shell">
+    <main className={`remote-shell${embedded ? " remote-embedded" : ""}`}>
       <header className="remote-header">
         <div>
-          <span className="remote-eyebrow">CISCO · BOARD 55</span>
+          <span className="remote-eyebrow">{embedded ? "NEWSROOM55 · HOME ASSISTANT" : "CISCO · BOARD 55"}</span>
           <h1>Télécommande</h1>
         </div>
         <div className="remote-connection" aria-live="polite">
@@ -284,7 +294,7 @@ export function RemoteControl({
         </div>
       </header>
 
-      <section className="remote-control-section remote-section-card" aria-label="Vue des écrans">
+      <section id="remote-views" className="remote-control-section remote-section-card" aria-label="Vue des écrans">
         <div className="remote-section-title"><h2>Vue des écrans</h2><span>Tous les écrans</span></div>
         <div className="remote-quick-grid">
           {([["newsroom", "Newsroom"], ["ski-garceau", "Ski Garceau"]] as const).map(([view, label]) => {
@@ -545,7 +555,7 @@ export function RemoteControl({
                     Focus
                   </button>
                 </div>
-                {catalogSlot === slot && <CatalogPicker slot={slot} disabled={pending !== null}
+                {catalogSlot === slot && <CatalogPicker apiBase={apiBase} slot={slot} disabled={pending !== null}
                   onClose={() => setCatalogSlot(null)} onSelect={choice => void setSource(slot, choice.id, choice)} />}
               </article>
             );
@@ -557,7 +567,7 @@ export function RemoteControl({
               onClick={() => setCatalogSlot(catalogSlot === selectedIds.length ? null : selectedIds.length)}>
               {pending === `source-${selectedIds.length}` ? "Vérification du direct…" : "Ajouter une source IPTV"}
             </button>
-            {catalogSlot === selectedIds.length && <CatalogPicker slot={selectedIds.length} disabled={pending !== null}
+            {catalogSlot === selectedIds.length && <CatalogPicker apiBase={apiBase} slot={selectedIds.length} disabled={pending !== null}
               onClose={() => setCatalogSlot(null)}
               onSelect={choice => void setSource(selectedIds.length, choice.id, choice)} />}
           </div>
@@ -643,15 +653,13 @@ export function RemoteControl({
       {error ? <div className="remote-error" role="alert">{error}</div> : null}
       {notice ? <div className="remote-notice" role="status">{notice}</div> : null}
 
-      <aside className="remote-install-hint">
-        <span>RACCOURCI IPHONE</span>
-        <p>Dans Safari : Partager → Sur l’écran d’accueil.</p>
-      </aside>
-
-      <footer className="remote-footer">
-        <Link href="/">Voir le tableau</Link>
-        <Link href="/admin">Administration</Link>
-      </footer>
+      {!embedded && (
+        <aside className="remote-install-hint">
+          <span>RACCOURCI IPHONE</span>
+          <p>Dans Safari : Partager → Sur l’écran d’accueil.</p>
+        </aside>
+      )}
+      {footer && <footer className="remote-footer">{footer}</footer>}
 
       <nav className="remote-bottom-nav" aria-label="Navigation de la télécommande">
         <a href="#remote-live">Direct</a>

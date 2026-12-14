@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.44
+
+- Ajoute le panneau Newsroom Remote au menu Home Assistant via Ingress, sans port hôte supplémentaire.
+- Réutilise les commandes, le catalogue IPTV et l'état partagé du Remote existant; interface adaptée à la largeur du panneau, navigation tactile et bureau en deux colonnes.
+- Conserve la protection administrateur Newsroom, le contrôle CSRF et les interfaces directes du Board et du chalet.
+
 ## 1.0.0-ha.43
 
 - Rétablit le direct de Yahoo! Finance, Bloomberg TV US et Bloomberg TV+

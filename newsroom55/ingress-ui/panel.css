@@ -1,0 +1,57 @@
+/* Remote panel: deliberately scoped to Home Assistant, not the broadcast display. */
+html { font-size: 16px; color-scheme: dark; }
+body { background: #07111c; }
+.remote-embedded { max-width: 48rem; padding: 0 1rem 5.75rem; background: transparent; }
+.remote-embedded .remote-header { margin: 0 -1rem; padding: 1rem; }
+.remote-embedded .remote-header h1 { font-size: 1.55rem; }
+.remote-embedded .remote-connection { max-width: 12rem; }
+.remote-embedded .remote-section-card { padding: 1rem; }
+.remote-embedded .remote-section-title { gap: .5rem; align-items: baseline; }
+.remote-embedded .remote-section-title span { text-align: right; }
+.remote-embedded .remote-now strong { white-space: normal; overflow-wrap: anywhere; }
+.remote-embedded .remote-now span { line-height: 1.5; }
+.remote-embedded .remote-quick-action { min-height: 3.6rem; align-content: center; font-weight: 600; }
+.remote-embedded .remote-quick-action > span { font-size: .64rem; }
+.remote-embedded .remote-quick-action strong { font-size: .9rem; }
+.remote-embedded button, .remote-embedded select { cursor: pointer; }
+.remote-embedded button:disabled { cursor: not-allowed; opacity: .55; }
+.remote-embedded :is(button,a,input,select):focus-visible, .ingress-login :is(input,button):focus-visible { outline: 2px solid #68d9fa; outline-offset: 3px; }
+.remote-embedded .remote-section-title span, .remote-embedded .remote-quick-action > span, .remote-embedded .remote-volume-row span { color: #9db8c7; }
+.remote-embedded .remote-source-grid article { grid-template-columns: minmax(0,1fr) auto; }
+.remote-embedded .remote-source-grid article > div:first-child { grid-column: 1 / -1; }
+.remote-embedded .remote-source-grid article strong { font-size: .9rem; white-space: normal; overflow-wrap: anywhere; }
+.remote-embedded .remote-source-grid button { min-height: 44px; padding: .6rem .8rem; border: 1px solid #36536a; border-radius: .65rem; background: #102638; color: #e3f2fa; font-size: .78rem; font-weight: 600; }
+.remote-embedded .remote-source-grid button.is-selected { color: #062419; background: #36d399; border-color: #36d399; }
+.remote-embedded .remote-catalog { border-top: 1px solid #29485b; margin-top: .35rem; padding-top: .85rem; }
+.remote-embedded .remote-catalog input { min-height: 48px; }
+.remote-embedded .remote-catalog li + li { margin-top: .4rem; }
+.remote-embedded .remote-catalog li button { gap: .3rem; }
+.remote-embedded .remote-bottom-nav { max-width: 48rem; }
+.remote-embedded .remote-bottom-nav a { font-size: .82rem; }
+.remote-embedded .remote-story-list strong { font-size: .88rem; }
+.remote-embedded .remote-health-toggle { font-size: .9rem; }
+.remote-embedded .remote-error, .remote-embedded .remote-notice { max-width: 42rem; font-size: .9rem; }
+.ingress-welcome { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; overflow: auto; background: radial-gradient(ellipse at top,#16334a,#07111c 60%); }
+.ingress-login { width: min(100%,26rem); padding: 1.7rem; border: 1px solid #29485b; border-radius: 1.2rem; background: #0b1b29; box-shadow: 0 1rem 3rem #0005; }
+.ingress-mark { color: #35c6f4; width: 3.2rem; height: 3.2rem; padding: .65rem; border-radius: .9rem; background: #12354a; margin-bottom: 1.25rem; }
+.ingress-login h1 { font: 600 1.55rem/1.2 "Sora",sans-serif; margin: .5rem 0 1rem; }
+.ingress-login p { color: #b0c3ce; font-size: .95rem; line-height: 1.5; }
+.ingress-login form { display: grid; gap: .85rem; }
+.ingress-login label { display: grid; gap: .35rem; color: #d7e8f0; font-size: .85rem; }
+.ingress-login input { min-width: 0; min-height: 48px; padding: .7rem; font-size: 1rem; border: 1px solid #436078; border-radius: .65rem; color: #edf7fa; background: #071522; }
+.ingress-login button { min-height: 48px; font-weight: 600; font-size: .95rem; padding: .6rem 1rem; color: #071522; background: #35c6f4; border: 0; border-radius: .65rem; cursor: pointer; }
+.ingress-login button:disabled { opacity: .55; }
+.ingress-login .ingress-login-error { color: #ffb4b4; margin: 0; }
+@media (min-width: 850px) {
+  .remote-embedded { max-width: 78rem; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); grid-template-areas: "header header" "now views" "live sources" "news settings"; gap: 1rem; align-content: start; align-items: start; padding: 0 1.6rem 5rem; }
+  .remote-embedded .remote-header { grid-area: header; margin: 0 -1.6rem; padding: 1.2rem 1.6rem; }
+  .remote-embedded .remote-now { grid-area: now; align-self: stretch; }
+  .remote-embedded #remote-views { grid-area: views; }
+  .remote-embedded #remote-live { grid-area: live; }
+  .remote-embedded #remote-sources { grid-area: sources; }
+  .remote-embedded #remote-news { grid-area: news; }
+  .remote-embedded #remote-settings { grid-area: settings; }
+  .remote-embedded .remote-section-card, .remote-embedded .remote-now { margin: 0; }
+  .remote-embedded .remote-bottom-nav { max-width: 48rem; border: 1px solid #29485b; border-radius: 1rem 1rem 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .remote-embedded { scroll-behavior: auto; } .remote-embedded * { transition: none !important; } }

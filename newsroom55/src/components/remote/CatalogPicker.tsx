@@ -10,8 +10,9 @@ export type CatalogChoice = {
   direct: "ready" | "unverified" | "unsupported";
 };
 
-export function CatalogPicker({ slot, disabled, onSelect, onClose }: {
+export function CatalogPicker({ slot, disabled, onSelect, onClose, apiBase = "" }: {
   slot: number;
+  apiBase?: string;
   disabled: boolean;
   onSelect: (choice: CatalogChoice) => void;
   onClose: () => void;
@@ -24,7 +25,7 @@ export function CatalogPicker({ slot, disabled, onSelect, onClose }: {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const reply = await fetch("/api/admin/remote-catalog?q=" + encodeURIComponent(query), {
+          const reply = await fetch(`${apiBase}/api/admin/remote-catalog?q=` + encodeURIComponent(query), {
             cache: "no-store", signal: request.signal,
           });
           if (!reply.ok) throw new Error("Catalog unavailable");
@@ -39,7 +40,7 @@ export function CatalogPicker({ slot, disabled, onSelect, onClose }: {
       })();
     }, 250);
     return () => { request.abort(); window.clearTimeout(timer); };
-  }, [query]);
+  }, [query, apiBase]);
   return (
     <section className="remote-catalog" aria-label={`Catalogue IPTV, source ${slot + 1}`}>
       <label>

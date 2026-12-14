@@ -5,10 +5,10 @@
   "description": "Centre de nouvelles — Premium broadcast intelligence center for Cisco Board Pro 55 G2",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0 --port 3000",
-    "build": "next build",
+    "build": "next build && vite build --config remote-ingress.vite.mjs",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "lint": "eslint .",
-    "test": "vitest run && node --test tests/tv-gateway.test.mjs",
+    "test": "vitest run && node --test tests/tv-gateway.test.mjs tests/ingress-gateway.test.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "addon:version": "node scripts/set-addon-version.mjs",

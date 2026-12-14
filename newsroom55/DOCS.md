@@ -141,3 +141,7 @@ chargés. Pour un nouvel hébergeur, le flux doit être HLS sur des serveurs pub
 et permettre la lecture depuis un navigateur sans authentification,
 redirection ni en-têtes spéciaux. Un résultat positif ne garantit pas la
 disponibilité selon la région ou le codec.
+
+## Télécommande dans Home Assistant (Ingress)
+
+Après la mise à jour vers ha.44, ouvrir Paramètres → Applications → NEWSROOM55 et activer **Afficher dans la barre latérale**. Le menu **Newsroom Remote** ouvre la télécommande, sur le réseau local ou via l'accès distant Home Assistant. La première ouverture requiert le compte administrateur Newsroom55; la session existante est valable jusqu'à 12 heures. Le port interne 8099 n'est pas publié. Les ports 3000 et 3080, le Board et le chalet restent inchangés. La télécommande directe /remote demeure disponible en secours.

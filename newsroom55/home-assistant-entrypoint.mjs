@@ -39,6 +39,7 @@ ensureSessionSecret(dataDir);
 
 let command = "node";
 const nextArgs = ["server.js"];
+if (existsSync(OPTIONS_PATH)) nextArgs.unshift("--import", "./ingress-listener.mjs");
 if (process.env.NEWSROOM_TV_PORT) nextArgs.unshift("--import", "./tv-listener.mjs");
 let args = nextArgs;
 if (process.getuid?.() === 0) {

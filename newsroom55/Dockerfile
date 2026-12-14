@@ -40,8 +40,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends wget curl ca-ce
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/ingress-dist ./ingress-dist
 COPY src/lib/video/direct-playback.mjs ./src/lib/video/direct-playback.mjs
-COPY home-assistant-entrypoint.mjs home-assistant-options.mjs tv-gateway.mjs tv-listener.mjs ./
+COPY home-assistant-entrypoint.mjs home-assistant-options.mjs tv-gateway.mjs tv-listener.mjs ingress-gateway.mjs ingress-listener.mjs ./
 RUN mkdir -p /app/data && chown -R newsroom:newsroom /app
 USER root
 EXPOSE 3000 3080

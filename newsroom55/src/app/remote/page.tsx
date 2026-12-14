@@ -1,5 +1,6 @@
 import { getDisplayView } from "@/lib/control/display-view";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { RemoteControl } from "@/components/remote/RemoteControl";
 import { boot } from "@/lib/boot";
 import { getChaletVolume } from "@/lib/control/chalet";
@@ -26,6 +27,7 @@ export default async function RemotePage() {
       channels={channels}
       initialHealth={healthSettings()}
       stories={listStories(20)}
+      footer={<><Link href="/">Voir le tableau</Link><Link href="/admin">Administration</Link></>}
     />
   );
 }
