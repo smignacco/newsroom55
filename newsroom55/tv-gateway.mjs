@@ -6,7 +6,7 @@ import { directMediaOrigins } from "./src/lib/video/direct-playback.mjs";
 function mediaScope(extra = []) {
   const origins = Array.isArray(extra) ? extra.filter(origin =>
     typeof origin === "string" && /^https:\/\/(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(origin),
-  ).slice(0, 4) : [];
+  ).slice(0, 16) : [];
   return [...new Set([...directMediaOrigins, ...origins])].join(" ");
 }
 

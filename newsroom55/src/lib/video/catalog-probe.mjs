@@ -15,8 +15,7 @@ export function publicCatalogAsset(raw, base) {
     const url = new URL(raw, base);
     if (url.protocol !== "https:" || url.port || url.username || url.password || url.hash ||
         !/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(url.hostname) ||
-        /\.(?:local|internal|localhost|test|invalid|example|onion)$/i.test(url.hostname) ||
-        (base && new URL(base).origin !== url.origin)) return null;
+        /\.(?:local|internal|localhost|test|invalid|example|onion)$/i.test(url.hostname)) return null;
     return url;
   } catch { return null; }
 }
@@ -30,15 +29,21 @@ export function publicV4(address) {
   return isIPv4(address) && !restricted.check(address);
 }
 
+const PROBE_ORIGIN = "https://newsroom55.invalid";
+
+export function probeAllowsCors(value) {
+  return value === "*" || value === PROBE_ORIGIN;
+}
+
 function load(url, ip, signal, manifest) {
   return new Promise((resolve, reject) => {
     const req = request(url, {
       method: "GET", family: 4, autoSelectFamily: false, agent: false, signal,
       lookup: (_hostname, _options, cb) => cb(null, ip, 4),
-      headers: { origin: "https://newsroom55.invalid", ...(!manifest && { range: "bytes=0-0" }) },
+      headers: { origin: PROBE_ORIGIN, ...(!manifest && { range: "bytes=0-0" }) },
     }, res => {
       res.on("error", reject);
-      if (![200, 206].includes(res.statusCode) || res.headers["access-control-allow-origin"] !== "*") {
+      if (![200, 206].includes(res.statusCode) || !probeAllowsCors(res.headers["access-control-allow-origin"])) {
         res.destroy();
         reject(new Error("HTTP ou accès navigateur incompatible"));
         return;
@@ -78,24 +83,39 @@ export function manifestAssets(body, url) {
  */
 export async function probeCatalogUrl(url, deps = { lookup, load }) {
   const signal = AbortSignal.timeout(6500);
-  // The same public address is pinned for all HTTPS requests; never follow redirects.
-  const addresses = await Promise.race([
-    deps.lookup(url.hostname, { family: 4, all: true }),
-    new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
-  ]);
-  if (!addresses.length || addresses.some(({ address }) => !publicV4(address))) throw new Error("Adresse non publique");
-  const ip = addresses[0].address;
-  const top = manifestAssets(await deps.load(url, ip, signal, true), url);
+  // Pin a public DNS answer independently for each dependency. Never follow redirects.
+  const pins = new Map();
+  const abort = new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  // Keep the timeout promise handled even if it fires after a successful probe.
+  abort.catch(() => {});
+  const pin = async (asset) => {
+    if (pins.has(asset.origin)) return pins.get(asset.origin);
+    if (pins.size >= 4) throw new Error("Trop de serveurs vidéo");
+    const addresses = await Promise.race([
+      deps.lookup(asset.hostname, { family: 4, all: true }), abort,
+    ]);
+    if (!addresses.length || addresses.some(({ address }) => !publicV4(address))) throw new Error("Adresse non publique");
+    const address = addresses[0].address;
+    pins.set(asset.origin, address);
+    return address;
+  };
+  const get = async (asset, manifest) => deps.load(asset, await pin(asset), signal, manifest);
+  const probeMedia = async (manifest) => {
+    // Sample a segment from every origin advertised by the rendition.
+    const byOrigin = new Map(manifest.assets.map(asset => [asset.origin, asset]));
+    for (const asset of byOrigin.values()) await get(asset, false);
+  };
+  const top = manifestAssets(await get(url, true), url);
   if (top.top) {
-    const variants = top.assets;
+    const variants = [...new Map(top.assets.map(asset => [asset.href, asset])).values()];
     if (variants.length > 18) throw new Error("Trop de variantes");
-    // Sequential probes keep the Pi and the provider load bounded.
     for (const variant of variants) {
-      const media = manifestAssets(await deps.load(variant, ip, signal, true), variant);
+      const media = manifestAssets(await get(variant, true), variant);
       if (media.top) throw new Error("Variantes imbriquées");
-      await deps.load(media.assets.at(-1), ip, signal, false);
+      await probeMedia(media);
     }
   } else {
-    await deps.load(top.assets.at(-1), ip, signal, false);
+    await probeMedia(top);
   }
+  return [...pins.keys()];
 }

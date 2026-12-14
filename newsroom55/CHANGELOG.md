@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 1.0.0-ha.43
+
+- Rétablit le direct de Yahoo! Finance, Bloomberg TV US et Bloomberg TV+
+  sur les tuiles existantes et la télécommande, sans relais vidéo.
+- Les entrées IPTV-Org correspondantes utilisent les flux publics vérifiés
+  plutôt que les anciennes adresses de catalogue.
+- La validation du catalogue accepte les flux publics dont les variantes
+  ou segments proviennent de plusieurs serveurs HTTPS vérifiés.
+
 ## 1.0.0-ha.42
 
 - Chaque source ouvre une recherche dans les listes IPTV synchronisées.

@@ -9,7 +9,7 @@ export const activeCatalogCondition = "(c.catalog_source = 'iptv-org-ca' OR c.ca
 export function searchCatalog(db, query) {
   const term = String(query || "").trim().slice(0, 80);
   const rows = db.prepare(`
-    SELECT c.id, c.name, c.adapter, c.stream_ref, c.stream_referrer, c.group_title, c.catalog_source,
+    SELECT c.id, c.name, c.adapter, c.stream_ref, c.stream_referrer, c.group_title, c.catalog_source, c.tvg_id,
       COALESCE(p.name, CASE WHEN c.catalog_source = 'iptv-org-ca' THEN 'Canada' END) AS playlist
     FROM tv_channels c
     LEFT JOIN iptv_playlists p ON c.catalog_source = 'iptv-org:' || p.playlist_key
@@ -30,7 +30,7 @@ export function searchCatalog(db, query) {
 
 function catalogRow(db, id) {
   return db.prepare(`
-    SELECT c.id, c.adapter, c.stream_ref, c.stream_referrer, c.catalog_source FROM tv_channels c
+    SELECT c.id, c.adapter, c.stream_ref, c.stream_referrer, c.catalog_source, c.tvg_id FROM tv_channels c
     WHERE c.id = ? AND ${activeCatalogCondition} AND c.adapter = 'hls'`).get(id);
 }
 
@@ -50,11 +50,11 @@ export async function prepareCatalogChannel(db, id) {
   if (activeProbes.size >= 2 || (failures.get(key) ?? 0) > Date.now()) return false;
   const pending = (async () => {
     try {
-      await probeCatalogUrl(url);
+      const origins = await probeCatalogUrl(url);
       const fresh = catalogRow(db, id);
       if (fresh?.stream_ref !== row.stream_ref || fresh.stream_referrer !== row.stream_referrer) return false;
       db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-        .run("iptv_direct_" + id, row.stream_ref);
+        .run("iptv_direct_" + id, JSON.stringify({ url: row.stream_ref, origins }));
       return true;
     } catch {
       if (failures.size >= 256) failures.delete(failures.keys().next().value);

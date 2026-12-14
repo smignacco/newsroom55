@@ -1,3 +1,4 @@
+import { storedDirect } from "../src/lib/video/direct-catalog-state.mjs";
 import Database from "better-sqlite3";
 import { expect, it } from "vitest";
 import { searchCatalog, readyCatalogChannel, prepareCatalogChannel } from "../src/lib/video/remote-catalog.mjs";
@@ -22,6 +23,15 @@ it("finds unenabled current catalogue channels without exposing URLs or returnin
   expect(readyCatalogChannel(db, 1)).toBe(false);
   db.prepare("INSERT INTO settings VALUES ('iptv_direct_1',?)").run(newUrl);
   expect(readyCatalogChannel(db, 1)).toBe(true);
+  const updateApproval = db.prepare("UPDATE settings SET value = ? WHERE key = 'iptv_direct_1'");
+  const row = { id: 1, stream_ref: newUrl, stream_referrer: null, catalog_source: "iptv-org:ca.m3u", adapter: "hls" };
+  const origins = ["https://public.channel.example.com", "https://media.example.com"];
+  updateApproval.run(JSON.stringify({ url: newUrl, origins }));
+  expect(storedDirect(db, row)?.origins).toEqual(origins);
+  updateApproval.run(JSON.stringify({ url: newUrl, origins: [...origins, "https://127.0.0.1"] }));
+  expect(readyCatalogChannel(db, 1)).toBe(false);
+  updateApproval.run(JSON.stringify({ url: newUrl, origins }));
+
   db.prepare("UPDATE tv_channels SET stream_ref = ? WHERE id = 1").run("https://public.channel.example.com/new.m3u8");
   expect(readyCatalogChannel(db, 1)).toBe(false);
   db.close();

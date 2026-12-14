@@ -117,7 +117,7 @@ Documented in `docs/roomos-setup.md`. The owner confirmed basic signage and vide
 - CSRF via session claim + `X-CSRF-Token` on mutations.
 - `/remote` uses the same 12-hour admin session and is intended only for the trusted local LAN.
 - SSRF: http(s) only, no URL userinfo, blocks link-local metadata hosts. Private LAN RSS is allowed on purpose.
-- New IPTV sources are checked from the subscribed catalogue: public IPv4 DNS answers only, pinned TLS connection, bounded requests, no redirects, credentials or cross-origin manifest dependencies. TV access uses a read-only gateway with an exact media-origin policy.
+- New IPTV sources are checked from the subscribed catalogue: public IPv4 DNS answers only, pinned TLS connection, bounded requests, no redirects or credentials; up to four individually verified HTTP origins per stream, HTTPS only. TV access uses a read-only gateway with an exact media-origin policy.
 - `SESSION_SECRET` and API keys are environment variables on the workstation, not a KMS.
 
 ## Fonts / licenses

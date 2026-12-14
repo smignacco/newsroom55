@@ -1,7 +1,9 @@
 import { aggregateNews } from "@/lib/news/aggregator";
 import { refreshQuotes, getMarketProvider } from "@/lib/markets/service";
 import { marketRefreshIntervalMs, marketsProviderName } from "@/lib/config";
-import { getSetting } from "@/lib/database";
+import { getBoardControlState } from "@/lib/control/state";
+import { prepareCatalogChannel } from "@/lib/video/remote-catalog.mjs";
+import { getDb, getSetting } from "@/lib/database";
 import { syncDueIptvPlaylists } from "@/lib/video/playlist-service";
 import {
   HEALTH_HISTORY_INTERVAL_MS,
@@ -117,6 +119,14 @@ export function startScheduler() {
   void runMarketsAndSchedule();
   void runHealthAndSchedule();
   void runGivernyAndSchedule();
+  // Cover saved pre-ha.42 tiles without requiring the user to reselect them.
+  // Keep validation to the active slots (at most four), not the full catalogue.
+  void (async () => {
+    const db = getDb();
+    for (const id of getBoardControlState().channelIds) await prepareCatalogChannel(db, id);
+  })().catch((err) => {
+    console.warn("[newsroom55] Saved IPTV sources could not be verified", err instanceof Error ? err.message : err);
+  });
   void runIptv();
   iptvTimer = setInterval(runIptv, 60_000);
   iptvTimer.unref?.();

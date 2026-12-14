@@ -137,7 +137,7 @@ fait une requête courte sur un segment par variante.
 
 Une chaîne peut figurer au catalogue sans être jouable. Les liens privés,
 avec identifiants, non HTTPS et les formats non pris en charge ne sont pas
-chargés. Pour un nouvel hébergeur, le flux doit être HLS sur un seul domaine
+chargés. Pour un nouvel hébergeur, le flux doit être HLS sur des serveurs publics HTTPS vérifiables
 et permettre la lecture depuis un navigateur sans authentification,
 redirection ni en-têtes spéciaux. Un résultat positif ne garantit pas la
 disponibilité selon la région ou le codec.

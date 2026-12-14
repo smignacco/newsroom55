@@ -165,7 +165,7 @@ export function HlsPlayer({
             onState("error", "Source non compatible avec le direct.");
             return;
           }
-          const data = (await response.json()) as { playbackUrl?: string; restrictedOrigin?: string };
+          const data = (await response.json()) as { playbackUrl?: string; restrictedOrigins?: string[] };
           if (!active) return;
           if (!response.ok || !data.playbackUrl) {
             retry();
@@ -173,24 +173,24 @@ export function HlsPlayer({
           }
           video.crossOrigin = "anonymous";
           attached = true;
-          if (data.restrictedOrigin && !Hls.isSupported()) {
+          if (data.restrictedOrigins && !Hls.isSupported()) {
             cleanup();
             onState("error", "Ce navigateur ne peut pas lire cette source du catalogue.");
             return;
           }
-          if (nativeHls && !data.restrictedOrigin) {
+          if (nativeHls && !data.restrictedOrigins) {
             video.addEventListener("loadedmetadata", play, { once: true });
             video.src = data.playbackUrl;
             return;
           }
 
-          const boundOrigin = data.restrictedOrigin;
+          const boundOrigins = data.restrictedOrigins && new Set(data.restrictedOrigins);
           hls = new Hls({
-            ...(boundOrigin && {
+            ...(boundOrigins && {
               loader: FetchLoader,
               fetchSetup: async (context, options: RequestInit) => {
                 const url = new URL(context.url);
-                if (url.origin !== boundOrigin || url.username || url.password) {
+                if (!boundOrigins.has(url.origin) || url.username || url.password) {
                   throw new Error("Ressource HLS hors du serveur validé");
                 }
                 return new Request(url, { ...options, redirect: "error", credentials: "omit", referrerPolicy: "no-referrer" });

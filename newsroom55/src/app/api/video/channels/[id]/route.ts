@@ -13,6 +13,7 @@ type ChannelRow = {
   stream_ref: string | null;
   stream_referrer: string | null;
   catalog_source: string | null;
+  tvg_id: string | null;
 };
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
@@ -25,7 +26,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const db = getDb();
   const channel = db
     .prepare(
-      `SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source
+      `SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source, tvg_id
        FROM tv_channels WHERE id = ? AND enabled = 1`,
     )
     .get(channelId) as ChannelRow | undefined;
@@ -49,7 +50,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     {
       channel: { id: channel.id, name: channel.name },
       playbackUrl: direct.url,
-      ...(direct.scoped && { restrictedOrigin: new URL(direct.url).origin }),
+      ...(direct.scoped && { restrictedOrigins: direct.origins }),
       mode: "hls",
       compatibility: "unverified",
     },
