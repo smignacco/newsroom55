@@ -15,7 +15,7 @@ test.describe("Centre de nouvelles visual board", () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "LiveGrid" })).toBeVisible();
-    await expect(page.locator('img[src="/livegrid.svg"]')).toBeVisible();
+    await expect(page.locator(".nr-brand svg.nr-mark")).toBeVisible();
     await expect(
       page.getByText(/Actualisation (\d{2}:\d{2}|imminente)/),
     ).toBeVisible();

@@ -1,6 +1,6 @@
 "use client";
 
-import { APP_NAME } from "@/lib/brand";
+import { LiveGridMark, LiveGridWordmark } from "../brand/LiveGridBrand";
 import type { DisplayView } from "@/lib/control/display-view";
 import { useEffect, useState, type ReactNode } from "react";
 import { CatalogPicker, type CatalogChoice } from "./CatalogPicker";
@@ -268,25 +268,25 @@ export function RemoteControl({
   return (
     <main className={`remote-shell${embedded ? " remote-embedded" : ""}`}>
       <header className="remote-header">
-        <div>
-          <span className="remote-eyebrow remote-brand">{APP_NAME}{embedded ? " · Home Assistant" : ""}</span>
-          <h1>Télécommande</h1>
+        <div className="lg-remote-lockup">
+          <LiveGridMark className="lg-remote-mark" />
+          <div>
+            <div className="remote-brand"><LiveGridWordmark /></div>
+            <h1>Télécommande</h1>
+          </div>
         </div>
-        <div className="remote-connection" aria-live="polite">
-          <span>
-            {!connected
-              ? "Serveur hors ligne"
-              : roomOsSynchronized
-                ? `Board synchronisé${
-                  lastSyncedAt
-                    ? ` · ${lastSyncedAt.toLocaleTimeString("fr-CA", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}`
-                    : ""
-                  }`
-                : "État du Board indisponible"}
-          </span>
+        <div className="remote-connection">
+          <div className="lg-remote-status">
+            <span aria-live="polite">{!connected ? "Serveur hors ligne" : roomOsSynchronized
+              ? "Board synchronisé" : "État du Board indisponible"}</span>
+            {connected && roomOsSynchronized && lastSyncedAt && (
+              <time dateTime={lastSyncedAt.toISOString()} suppressHydrationWarning>
+                {lastSyncedAt.toLocaleTimeString("fr-CA", {
+                  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+                })}
+              </time>
+            )}
+          </div>
           <i
             className={`remote-dot ${
               !connected

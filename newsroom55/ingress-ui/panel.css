@@ -25,7 +25,7 @@ body { background: #101215; }
 .remote-embedded .remote-error, .remote-embedded .remote-notice { max-width: 42rem; font-size: .9rem; }
 .ingress-welcome { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; overflow: auto; background: #101215; }
 .ingress-login { width: min(100%,26rem); padding: 1.7rem; border: 1px solid #3b4047; border-radius: 1.2rem; background: #191c20; box-shadow: 0 1rem 3rem #0005; }
-.ingress-mark { color: #f0c976; width: 3.2rem; height: 3.2rem; padding: .65rem; border-radius: .9rem; background: #24272a; margin-bottom: 1.25rem; }
+.ingress-mark { display: block; width: 3.2rem; height: 3.2rem; margin-bottom: 1.25rem; }
 .ingress-login h1 { font: 600 1.55rem/1.2 "Sora",sans-serif; margin: .5rem 0 1rem; }
 .ingress-login p { color: #b0c3ce; font-size: .95rem; line-height: 1.5; }
 .ingress-login form { display: grid; gap: .85rem; }

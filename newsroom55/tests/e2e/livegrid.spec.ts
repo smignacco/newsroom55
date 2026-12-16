@@ -10,6 +10,15 @@ test("the TV views retain headlines and markets at common display sizes", async 
     await page.setViewportSize({ width, height });
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "LiveGrid" })).toBeVisible();
+    const header = page.locator(".nr-header");
+    await expect(header.locator("svg.nr-mark")).toBeVisible();
+    const geometry = await header.evaluate(el => {
+      const outer = el.getBoundingClientRect();
+      const brand = el.querySelector(".nr-brand-name")!.getBoundingClientRect();
+      const clock = el.querySelector(".nr-clock")!.getBoundingClientRect();
+      return { fits: brand.right < clock.left && brand.top >= outer.top && clock.right <= outer.right + 1 };
+    });
+    expect(geometry.fits).toBe(true);
     const rail = page.locator(".nr-right-rail");
     const ticker = page.locator(".nr-ticker");
     await expect(rail).toBeVisible();
@@ -28,6 +37,7 @@ test("from the iPhone remote, change the shared view and restore it", async ({ p
   await page.getByLabel("Nom d’utilisateur").fill(username!);
   await page.getByLabel("Mot de passe").fill(password!);
   await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.locator(".remote-header svg.lg-remote-mark")).toBeVisible();
   const ski = page.getByRole("button", { name: "Ski Garceau", exact: true });
   const board = page.getByRole("button", { name: "Tableau de bord", exact: true });
   await expect(board).toHaveAttribute("aria-pressed", "true");

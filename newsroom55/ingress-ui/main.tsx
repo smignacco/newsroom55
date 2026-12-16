@@ -1,4 +1,5 @@
 import { APP_NAME } from "../src/lib/brand";
+import { LiveGridMark } from "../src/components/brand/LiveGridBrand";
 import { useCallback, useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { RemoteControl } from "../src/components/remote/RemoteControl";
@@ -64,7 +65,7 @@ function App() {
 
   return <main className="ingress-welcome">
     <section className="ingress-login">
-      <div className="ingress-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="26" height="18" rx="3"/><path d="M11 27h10M16 23v4M9 14h4m-2-2v4m8-2h4"/></svg></div>
+      <LiveGridMark className="ingress-mark" />
       <span className="remote-eyebrow">{APP_NAME} · Home Assistant</span>
       <h1>Télécommande</h1>
       {mode === "loading" ? <p role="status">Connexion au tableau…</p> : mode === "error" ? <>

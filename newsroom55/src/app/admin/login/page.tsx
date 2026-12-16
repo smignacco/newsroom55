@@ -1,6 +1,6 @@
 "use client";
 
-import { APP_NAME } from "@/lib/brand";
+import { LiveGridMark, LiveGridWordmark } from "@/components/brand/LiveGridBrand";
 import { FormEvent, useState } from "react";
 
 export default function AdminLoginPage() {
@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
     <div className="nr-login">
       <form className="nr-login-card brand-login" onSubmit={onSubmit}>
         <div className="nr-kicker">Accès privé</div>
-        <h1>{APP_NAME}</h1>
+        <h1 className="lg-login-lockup"><LiveGridMark className="lg-remote-mark" /><LiveGridWordmark /></h1>
         <p className="nr-wait-sub">Administration et télécommande</p>
         <label className="nr-field">
           Nom d’utilisateur

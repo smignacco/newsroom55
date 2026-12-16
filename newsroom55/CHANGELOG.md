@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.0.0-ha.47
+
+- Nouvelle signature LiveGrid : mosaïque à quatre cases, accent corail et logo commun au Board, à la télé du chalet et à la télécommande.
+- En-tête éditorial plus lisible, date et heure séparées, sans modifier les flux vidéo ni la vue Ski Garceau.
+
 ## 1.0.0-ha.46
 
 - Sépare les commandes défilantes de l’en-tête et de la barre du bas sur iPhone.

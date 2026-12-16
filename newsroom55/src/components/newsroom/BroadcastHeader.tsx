@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { APP_NAME } from "@/lib/brand";
+import { LiveGridMark, LiveGridWordmark } from "@/components/brand/LiveGridBrand";
 
 function clockParts(date: Date, timezone: string) {
   return {
@@ -32,13 +32,12 @@ export function BroadcastHeader({ timezone }: { timezone: string }) {
   return (
     <header className="nr-header">
       <div className="nr-brand">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/livegrid.svg" alt="" className="nr-mark" />
-        <h1 className="nr-brand-name">{APP_NAME}</h1>
+        <LiveGridMark className="nr-mark" />
+        <h1 className="nr-brand-name"><LiveGridWordmark /></h1>
       </div>
       <div className="nr-clock-block" title={timezone}>
         <span className="nr-date" suppressHydrationWarning>{formatted.dateLabel}</span>
-        <time className="nr-clock" suppressHydrationWarning>{formatted.clock}</time>
+        <time className="nr-clock" dateTime={now.toISOString()} suppressHydrationWarning>{formatted.clock}</time>
       </div>
     </header>
   );

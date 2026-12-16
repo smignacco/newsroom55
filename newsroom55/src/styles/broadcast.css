@@ -5374,3 +5374,71 @@ textarea {
   .remote-shell .remote-connection { max-width: 8rem; }
   .remote-source-grid article strong { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* LiveGrid masthead: a single wordmark and time readout; no ornamental UI. */
+.lg-brand-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lg-wordmark {
+  display: inline-block;
+  color: #fbfcff;
+  font: 700 1em/.98 var(--font-sora), sans-serif;
+  letter-spacing: -.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lg-wordmark > span { color: #b4cbe3; }
+.nr-board .nr-header {
+  --lg-mast-accent: #ff686f;
+  background: linear-gradient(105deg, #14253b, #0a1423 42%, #0c1929);
+  border-bottom: 1px solid #314459;
+}
+.nr-board .nr-header::after {
+  content: "";
+  inset: auto auto -1px var(--nr-gutter);
+  width: min(12%, 10rem);
+  height: 2px;
+  background: var(--lg-mast-accent);
+  opacity: 1;
+}
+.nr-board .nr-brand { gap: .7rem; }
+.nr-board .nr-mark { width: 2.36rem; height: 2.36rem; }
+.nr-board .nr-brand-name { font-size: 1.9rem; line-height: 1; }
+.nr-board .nr-clock-block { gap: .8rem; align-items: center; }
+.nr-board .nr-date { color: #b9cadd; }
+.nr-board .nr-clock {
+  color: #f4f8ff;
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+  border-inline-start: 1px solid #364a60;
+  padding-inline-start: .8rem;
+}
+.remote-shell .remote-header {
+  background: linear-gradient(105deg, #15253b, #0c1727 60%);
+  border-color: #33475c;
+}
+.lg-remote-lockup, .lg-login-lockup { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.lg-remote-mark { width: 2.25rem; height: 2.25rem; flex: 0 0 auto; }
+.remote-shell .remote-header .remote-brand { font-size: .95rem; line-height: 1; }
+.remote-shell .remote-header h1 { margin: .23rem 0 0; line-height: 1.05; }
+.lg-remote-status { display: grid; gap: .13rem; min-width: 0; }
+.lg-remote-status span { font: 500 max(.8rem, 11px)/1.15 var(--font-plex-sans), sans-serif; }
+.lg-remote-status time { white-space: nowrap; color: #98aec8; }
+.remote-connection .remote-dot { flex: 0 0 auto; }
+@media (max-width: 650px) {
+  .nr-board .nr-brand-name { font-size: 1.52rem; }
+  .nr-board .nr-mark { width: 2rem; height: 2rem; }
+  .nr-board .nr-clock { border: 0; padding: 0; }
+}
+@media (max-width: 24rem) {
+  .lg-remote-lockup { gap: .42rem; }
+  .lg-remote-mark { width: 1.85rem; height: 1.85rem; }
+  .remote-shell .remote-header h1 { font-size: 1.08rem; }
+}
