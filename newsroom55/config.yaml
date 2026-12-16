@@ -1,5 +1,5 @@
-name: "NEWSROOM55"
-version: "1.0.0-ha.44"
+name: "LiveGrid"
+version: "1.0.0-ha.45"
 slug: "newsroom55"
 description: "Centre de nouvelles, marchés et multivue pour Cisco Board. Configurez le mot de passe administrateur dans l’onglet Configuration — aucun fichier .env."
 stage: "experimental"
@@ -9,7 +9,7 @@ init: true
 ingress: true
 ingress_port: 8099
 panel_admin: true
-panel_title: "Newsroom Remote"
+panel_title: "LiveGrid Remote"
 panel_icon: "mdi:remote-tv"
 arch:
   - aarch64
@@ -18,7 +18,7 @@ ports:
   "3000/tcp": 3000
   "3080/tcp": 3080
 ports_description:
-  "3000/tcp": "Interface NEWSROOM55"
+  "3000/tcp": "Interface LiveGrid"
   "3080/tcp": "Vue télé en lecture seule (réseau privé)"
 webui: "http://[HOST]:[PORT:3000]/"
 watchdog: "http://[HOST]:[PORT:3000]/api/health"

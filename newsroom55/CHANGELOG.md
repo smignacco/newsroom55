@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.45
+
+- NEWSROOM55 devient **LiveGrid** : palette bleu nuit et cyan sur le Board, au chalet et dans la télécommande.
+- Le fil sépare la manchette prioritaire des nouvelles classées par heure de publication; le défilement est manuel.
+- Conserve Ski Garceau, les lecteurs vidéo, les flux directs, les adresses, les paramètres et l’identifiant de l’application Home Assistant.
+
 ## 1.0.0-ha.44
 
 - Ajoute le panneau Newsroom Remote au menu Home Assistant via Ingress, sans port hôte supplémentaire.

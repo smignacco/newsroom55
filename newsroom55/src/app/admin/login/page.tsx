@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { FormEvent, useState } from "react";
 
 export default function AdminLoginPage() {
@@ -19,30 +20,30 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ username, password }),
       });
       if (!res.ok) {
-        setError("Invalid username or password");
+        setError("Nom d’utilisateur ou mot de passe invalide");
         setPending(false);
         return;
       }
       const requested = new URLSearchParams(window.location.search).get("next");
       window.location.assign(requested === "/remote" ? "/remote" : "/admin");
     } catch {
-      setError("Network error");
+      setError("Connexion impossible");
       setPending(false);
     }
   }
 
   return (
     <div className="nr-login">
-      <form className="nr-login-card" onSubmit={onSubmit}>
-        <div className="nr-kicker">Restricted</div>
-        <h1>CENTRE DE NOUVELLES</h1>
-        <p className="nr-wait-sub">Administration desk</p>
+      <form className="nr-login-card brand-login" onSubmit={onSubmit}>
+        <div className="nr-kicker">Accès privé</div>
+        <h1>{APP_NAME}</h1>
+        <p className="nr-wait-sub">Administration et télécommande</p>
         <label className="nr-field">
-          Username
+          Nom d’utilisateur
           <input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
         </label>
         <label className="nr-field">
-          Password
+          Mot de passe
           <input
             type="password"
             autoComplete="current-password"
@@ -50,9 +51,9 @@ export default function AdminLoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error ? <p className="nr-error">{error}</p> : null}
+        {error ? <p className="nr-error" role="alert">{error}</p> : null}
         <button type="submit" className="nr-chip" disabled={pending}>
-          {pending ? "Checking…" : "Enter"}
+          {pending ? "Connexion…" : "Se connecter"}
         </button>
       </form>
     </div>

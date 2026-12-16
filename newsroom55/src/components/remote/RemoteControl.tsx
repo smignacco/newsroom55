@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import type { DisplayView } from "@/lib/control/display-view";
 import { useEffect, useState, type ReactNode } from "react";
 import { CatalogPicker, type CatalogChoice } from "./CatalogPicker";
@@ -260,7 +261,7 @@ export function RemoteControl({
     <main className={`remote-shell${embedded ? " remote-embedded" : ""}`}>
       <header className="remote-header">
         <div>
-          <span className="remote-eyebrow">{embedded ? "NEWSROOM55 · HOME ASSISTANT" : "CISCO · BOARD 55"}</span>
+          <span className="remote-eyebrow remote-brand">{APP_NAME}{embedded ? " · Home Assistant" : ""}</span>
           <h1>Télécommande</h1>
         </div>
         <div className="remote-connection" aria-live="polite">
@@ -294,24 +295,23 @@ export function RemoteControl({
         </div>
       </header>
 
-      <section id="remote-views" className="remote-control-section remote-section-card" aria-label="Vue des écrans">
-        <div className="remote-section-title"><h2>Vue des écrans</h2><span>Tous les écrans</span></div>
-        <div className="remote-quick-grid">
-          {([["newsroom", "Newsroom"], ["ski-garceau", "Ski Garceau"]] as const).map(([view, label]) => {
+      <section id="remote-views" className="remote-control-section remote-section-card remote-now" aria-label="Affichage partagé">
+        <div className="remote-section-title"><h2>Affichage partagé</h2><span>Tous les écrans</span></div>
+        <div className="remote-quick-grid remote-view-switch">
+          {([["newsroom", "Tableau de bord"], ["ski-garceau", "Ski Garceau"]] as const).map(([view, label]) => {
             const selected = (state.displayView ?? "newsroom") === view;
-            return <button key={view} type="button" className={`remote-quick-action ${selected ? "is-on" : ""}`}
+            return <button key={view} type="button" className={selected ? "is-on" : ""}
               aria-pressed={selected} disabled={pending !== null}
-              onClick={() => void update({displayView:view}, "display-view", `${label} sélectionné.`)}>{label}</button>;
+              onClick={() => void update({ displayView: view }, "display-view", `${label} : affichage mis à jour.`)}>
+              {label}
+            </button>;
           })}
         </div>
-      </section>
-      <section className="remote-now">
-        <span>{state.displayView === "ski-garceau" ? "SKI GARCEAU" : "MULTIVUE EN ONDES"} · ÉCRANS SYNCHRONISÉS</span>
-        <strong>{selectedIds.length} source(s) · {activeChannel?.name ?? "Audio non sélectionné"}</strong>
-        <div className="remote-status-chips">
+        {state.displayView !== "ski-garceau" && <div className="remote-status-chips">
+          <small>{selectedIds.length} {selectedIds.length === 1 ? "source" : "sources"}</small>
           <small>{state.layoutMode === "focus" ? "Focus" : "Grille"}</small>
-          <small>{state.muted ? "Son coupé" : "Audio actif"}</small>
-        </div>
+          <small>{state.muted ? "Son coupé" : activeChannel?.name ?? "Aucune source audio"}</small>
+        </div>}
       </section>
 
       <section
@@ -320,8 +320,7 @@ export function RemoteControl({
         aria-label="Contrôles rapides"
       >
         <div className="remote-section-title">
-          <h2>Contrôles rapides</h2>
-          <span>Affichage et audio</span>
+          <h2>Son et écran</h2>
         </div>
         <div className="remote-quick-grid">
           <button
@@ -459,6 +458,8 @@ export function RemoteControl({
               type="button"
               key={count}
               className={selectedIds.length === count ? "is-selected" : ""}
+              aria-label={`${count} ${count === 1 ? "source" : "sources"}`}
+              aria-pressed={selectedIds.length === count}
               disabled={pending !== null || channels.length < count}
               onClick={() => setLayout(count)}
             >
@@ -470,6 +471,7 @@ export function RemoteControl({
           <button
             type="button"
             className={state.layoutMode === "grid" ? "is-selected" : ""}
+            aria-pressed={state.layoutMode === "grid"}
             disabled={pending !== null}
             onClick={() =>
               void update(
@@ -484,6 +486,7 @@ export function RemoteControl({
           <button
             type="button"
             className={state.layoutMode === "focus" ? "is-selected" : ""}
+            aria-pressed={state.layoutMode === "focus"}
             disabled={pending !== null || selectedIds.length < 2}
             onClick={() =>
               void update(
@@ -662,7 +665,7 @@ export function RemoteControl({
       {footer && <footer className="remote-footer">{footer}</footer>}
 
       <nav className="remote-bottom-nav" aria-label="Navigation de la télécommande">
-        <a href="#remote-live">Direct</a>
+        <a href="#remote-views">Direct</a>
         <a href="#remote-sources">Sources</a>
         <a href="#remote-news">Nouvelles</a>
         <a href="#remote-settings">Réglages</a>

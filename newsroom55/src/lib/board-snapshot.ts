@@ -4,29 +4,25 @@ import { publicChannels } from "@/lib/video/player";
 import { clampBoardVolume, DEFAULT_BOARD_VOLUME } from "@/lib/control/volume";
 import { getSetting } from "@/lib/database";
 import { pulseEnabled } from "@/lib/health/service";
-import { isFreshAlert } from "@/lib/news/breaking";
+import { canPinPublishedStory } from "@/lib/news/timeline";
 import { roomOsConfigured } from "@/lib/roomos/client";
 import { givernyBoardLayout } from "@/lib/giverny/settings";
 
 export async function getBoardSnapshot() {
   const timezone = getSetting("timezone", "America/Montreal");
-  const stories = listStories(BOARD_HEADLINE_LIMIT);
-  const headlines = stories.slice(0, BOARD_HEADLINE_LIMIT);
-  const breaking =
-    stories.find((story) => story.priority === "BREAKING" && isFreshAlert(story)) ??
-    null;
-  const important = !breaking
-    ? stories.find(
-        (story) => story.priority === "IMPORTANT" && isFreshAlert(story),
-      ) ?? null
-    : null;
+  const headlines = listStories(BOARD_HEADLINE_LIMIT, null, "chronological");
+  const now = Date.now();
+  const alert = listStories().find(story =>
+    story.priority !== "NORMAL" && canPinPublishedStory(story.published_at, now)
+  ) ?? null;
+  const stories = alert && !headlines.some(story => story.id === alert.id) ? [...headlines, alert] : headlines;
   const newsHealth = sourceHealth();
   const markets = marketStatusPayload();
   const channels = publicChannels();
   return {
     stories,
     headlines,
-    alert: breaking ?? important,
+    alert,
     newsHealth,
     markets,
     channels,

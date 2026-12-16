@@ -7,6 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTypescript,
   globalIgnores([
     ".next/**",
+    "ingress-dist/**",
     "node_modules/**",
     "playwright-report/**",
     "test-results/**",

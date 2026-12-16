@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -68,7 +69,7 @@ export function AdminConsole({ username, csrf }: { username: string; csrf: strin
     <div className="nr-admin">
       <div className="nr-admin-top">
         <div>
-          <div className="nr-brand-name">CENTRE DE NOUVELLES</div>
+          <div className="nr-brand-name">{APP_NAME}</div>
           <div className="nr-brand-sig">Administration · {username}</div>
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>

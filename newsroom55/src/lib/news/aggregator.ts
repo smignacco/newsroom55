@@ -146,21 +146,22 @@ export function storyById(id: number): NewsStory | null {
 
 export const BOARD_HEADLINE_LIMIT = 16;
 
-export function listStories(limit = BOARD_HEADLINE_LIMIT, category?: string | null): NewsStory[] {
+export function listStories(limit = BOARD_HEADLINE_LIMIT, category?: string | null, order: "priority" | "chronological" = "priority"): NewsStory[] {
   expireStaleAlertPriorities();
   const db = getDb();
+  const sort = order === "chronological"
+    ? "datetime(n.published_at) DESC, datetime(n.fetched_at) DESC, n.id DESC"
+    : "CASE n.priority WHEN 'BREAKING' THEN 0 WHEN 'IMPORTANT' THEN 1 ELSE 2 END, COALESCE(n.published_at, n.fetched_at) DESC";
   const sql = category
     ? `SELECT n.id, n.title, n.url, n.summary, n.category, n.published_at, n.fetched_at, n.priority, s.name as source
        FROM news_items n JOIN news_sources s ON s.id = n.source_id
        WHERE n.hidden = 0 AND n.category = ?
-       ORDER BY CASE n.priority WHEN 'BREAKING' THEN 0 WHEN 'IMPORTANT' THEN 1 ELSE 2 END,
-                COALESCE(n.published_at, n.fetched_at) DESC
+       ORDER BY ${sort}
        LIMIT ?`
     : `SELECT n.id, n.title, n.url, n.summary, n.category, n.published_at, n.fetched_at, n.priority, s.name as source
        FROM news_items n JOIN news_sources s ON s.id = n.source_id
        WHERE n.hidden = 0
-       ORDER BY CASE n.priority WHEN 'BREAKING' THEN 0 WHEN 'IMPORTANT' THEN 1 ELSE 2 END,
-                COALESCE(n.published_at, n.fetched_at) DESC
+       ORDER BY ${sort}
        LIMIT ?`;
   const rows = category ? db.prepare(sql).all(category, limit) : db.prepare(sql).all(limit);
   return rows as NewsStory[];

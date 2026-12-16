@@ -44,7 +44,7 @@ test("admin appearance exposes the Board startup volume", async ({ page }) => {
   await page.goto("/admin/login");
   await page.locator('input[autocomplete="username"]').fill(user!);
   await page.locator('input[type="password"]').fill(password!);
-  await page.getByRole("button", { name: "Enter" }).click();
+  await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await page.getByRole("button", { name: "Appearance" }).click();
   await expect(page.getByLabel("Volume initial du Board")).toBeVisible();

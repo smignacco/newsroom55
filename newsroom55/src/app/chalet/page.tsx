@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { headers } from "next/headers";
 import { DisplayViewShell } from "@/components/ski/DisplayViewShell";
 import { getDisplayView } from "@/lib/control/display-view";
@@ -7,7 +8,7 @@ import { ChaletPlayer } from "./player";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const metadata = { title: "Newsroom55 | Chalet" };
+export const metadata = { title: `${APP_NAME} · Chalet` };
 
 export default async function ChaletPage() {
   await boot();

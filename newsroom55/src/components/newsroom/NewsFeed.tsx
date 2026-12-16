@@ -1,18 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { NewsStory } from "@/lib/news/aggregator";
 import { CATEGORIES, CATEGORY_SHORT } from "@/lib/news/classify";
-import { formatNewsTime } from "@/lib/time";
-
-function categoryTone(category: string): string {
-  if (category === "Économie") return "economy";
-  if (category === "Technologie" || category === "Intelligence artificielle")
-    return "technology";
-  if (category === "Cybersécurité") return "cyber";
-  if (category === "Québec" || category === "Canada") return "local";
-  return "world";
-}
+import { EditorialTimeline } from "./EditorialTimeline";
 
 export function NewsFeed({
   headlines,
@@ -36,82 +27,11 @@ export function NewsFeed({
   onOpen: (story: NewsStory) => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
-  const headlinesRef = useRef<HTMLDivElement>(null);
-  const headlineKey = headlines.map((story) => story.id).join(",");
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), 15000);
     return () => window.clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    const element = headlinesRef.current;
-    if (
-      !element ||
-      headlines.length < 2 ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    let pointerInside = false;
-    let focusInside = false;
-    let pausedUntil = 0;
-    const pauseTemporarily = () => {
-      pausedUntil = Date.now() + 12_000;
-    };
-    const onPointerEnter = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") pointerInside = true;
-    };
-    const onPointerLeave = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") pointerInside = false;
-    };
-    const onFocusIn = () => {
-      focusInside = true;
-    };
-    const onFocusOut = () => {
-      focusInside = false;
-    };
-
-    element.addEventListener("pointerenter", onPointerEnter);
-    element.addEventListener("pointerleave", onPointerLeave);
-    element.addEventListener("focusin", onFocusIn);
-    element.addEventListener("focusout", onFocusOut);
-    element.addEventListener("wheel", pauseTemporarily, { passive: true });
-    element.addEventListener("touchstart", pauseTemporarily, { passive: true });
-
-    const timer = window.setInterval(() => {
-      const maximum = element.scrollHeight - element.clientHeight;
-      if (
-        maximum <= 1 ||
-        pointerInside ||
-        focusInside ||
-        Date.now() < pausedUntil
-      ) {
-        return;
-      }
-      const reachedEnd = element.scrollTop >= maximum - 4;
-      element.scrollTo({
-        top: reachedEnd
-          ? 0
-          : Math.min(
-              maximum,
-              element.scrollTop + Math.max(72, element.clientHeight * 0.68),
-            ),
-        behavior: "smooth",
-      });
-    }, 4_500);
-
-    return () => {
-      window.clearInterval(timer);
-      element.removeEventListener("pointerenter", onPointerEnter);
-      element.removeEventListener("pointerleave", onPointerLeave);
-      element.removeEventListener("focusin", onFocusIn);
-      element.removeEventListener("focusout", onFocusOut);
-      element.removeEventListener("wheel", pauseTemporarily);
-      element.removeEventListener("touchstart", pauseTemporarily);
-    };
-  }, [headlineKey, headlines.length]);
 
   const lastRefreshMs = lastRefresh ? Date.parse(lastRefresh) : NaN;
   const remaining = Number.isFinite(lastRefreshMs)
@@ -148,12 +68,13 @@ export function NewsFeed({
                   : "FIL"}
             </span>
           ) : null}
-          <span className="nr-kicker nr-refresh-indicator">{refreshLabel}</span>
+          <span className="nr-kicker nr-refresh-indicator" suppressHydrationWarning>{refreshLabel}</span>
         </div>
       </div>
       <div className="nr-filters">
         <button
           type="button"
+          aria-pressed={category === null}
           className={`nr-filter ${category === null ? "active" : ""}`}
           onClick={() => onCategory(null)}
         >
@@ -163,6 +84,7 @@ export function NewsFeed({
           <button
             key={c}
             type="button"
+            aria-pressed={category === c}
             className={`nr-filter ${category === c ? "active" : ""}`}
             onClick={() => onCategory(c)}
           >
@@ -170,36 +92,14 @@ export function NewsFeed({
           </button>
         ))}
       </div>
-      <div
-        ref={headlinesRef}
-        className="nr-headlines"
-        tabIndex={0}
-        aria-label="Toutes les manchettes — défilement automatique"
-      >
-        {headlines.length === 0 ? (
-          <div className="nr-empty-news">
-            En attente de nouvelles des éditeurs dans cette catégorie.
-          </div>
-        ) : (
-          headlines.map((story) => (
-            <button
-              key={story.id}
-              type="button"
-              className={`nr-headline tone-${categoryTone(story.category)}`}
-              onClick={() => onOpen(story)}
-            >
-              <span className="nr-cat">
-                <i aria-hidden />
-                {CATEGORY_SHORT[story.category] ?? story.category}
-              </span>
-              <span className="nr-hl-title">{story.title}</span>
-              <span className="nr-time">
-                {formatNewsTime(story.published_at, timezone)}
-              </span>
-            </button>
-          ))
-        )}
-      </div>
+      <EditorialTimeline
+        stories={headlines}
+        priority={breakingMode === "compact" && (category === null || category === breaking?.category) ? breaking : null}
+        timezone={timezone}
+        now={now}
+        onOpen={onOpen}
+        empty="En attente de nouvelles dans cette catégorie."
+      />
     </section>
   );
 }

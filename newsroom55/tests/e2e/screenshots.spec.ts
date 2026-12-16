@@ -14,8 +14,8 @@ test.describe("Centre de nouvelles visual board", () => {
     ensureDir();
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("CENTRE DE NOUVELLES")).toBeVisible();
-    await expect(page.locator('img[src="/cisco-logo.png"]')).toBeVisible();
+    await expect(page.getByRole("heading", { name: "LiveGrid" })).toBeVisible();
+    await expect(page.locator('img[src="/livegrid.svg"]')).toBeVisible();
     await expect(
       page.getByText(/Actualisation (\d{2}:\d{2}|imminente)/),
     ).toBeVisible();
@@ -45,7 +45,7 @@ test.describe("Centre de nouvelles visual board", () => {
     ensureDir();
     await page.setViewportSize({ width: 3840, height: 2160 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("INFORMATION EN CONTINU")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "LiveGrid" })).toBeVisible();
     const dest = path.join(media, "newsroom-3840x2160.png");
     await page.screenshot({ path: dest, fullPage: false });
     expect(fs.existsSync(dest)).toBe(true);
@@ -55,18 +55,16 @@ test.describe("Centre de nouvelles visual board", () => {
     ensureDir();
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("CENTRE DE NOUVELLES")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "LiveGrid" })).toBeVisible();
     const headlines = page.locator(".nr-headlines");
     expect(
       await headlines.evaluate(
         (element) => element.scrollHeight > element.clientHeight,
       ),
     ).toBe(true);
-    await expect
-      .poll(() => headlines.evaluate((element) => element.scrollTop), {
-        timeout: 7_000,
-      })
-      .toBeGreaterThan(0);
+    await expect(page.getByRole("heading", { name: "Les plus récentes" })).toBeVisible();
+    await page.waitForTimeout(5_000);
+    expect(await headlines.evaluate(element => element.scrollTop)).toBe(0);
     const dest = path.join(media, "newsroom-1366x768.png");
     await page.screenshot({ path: dest, fullPage: false });
     expect(fs.existsSync(dest)).toBe(true);
@@ -360,7 +358,7 @@ test.describe("Centre de nouvelles visual board", () => {
     await page.goto("/admin/login");
     await page.locator('input[autocomplete="username"]').fill(user!);
     await page.locator('input[type="password"]').fill(password!);
-    await page.getByRole("button", { name: "Enter" }).click();
+    await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/admin$/);
     await page.getByRole("button", { name: "Giverny" }).click();
     await expect(
@@ -492,7 +490,7 @@ test.describe("Centre de nouvelles visual board", () => {
     await page.goto("/admin/login");
     await page.locator('input[autocomplete="username"]').fill(user!);
     await page.locator('input[type="password"]').fill(password!);
-    await page.getByRole("button", { name: "Enter" }).click();
+    await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByText("Sources")).toBeVisible();
     await expect(page.getByText("BBC News")).toBeVisible();
@@ -564,14 +562,14 @@ test.describe("Centre de nouvelles visual board", () => {
     await expect(page).toHaveURL(/\/admin\/login\?next=(?:%2F|\/)remote$/);
     await page.locator('input[autocomplete="username"]').fill(user!);
     await page.locator('input[type="password"]').fill(password!);
-    await page.getByRole("button", { name: "Enter" }).click();
+    await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/remote$/);
     await expect(
       page.getByRole("heading", { name: "Télécommande" }),
     ).toBeVisible();
     await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
       "href",
-      "/apple-touch-icon.png",
+      "/livegrid-180.png",
     );
     expect(
       await page.evaluate(() =>
@@ -580,7 +578,7 @@ test.describe("Centre de nouvelles visual board", () => {
     ).toMatchObject({ start_url: "/remote", display: "standalone" });
     await expect(
       page.getByRole("button", {
-        name: /Mettre en veille|Réafficher NEWSROOM|Activer le Board/,
+        name: /Mettre en veille|Réafficher le tableau|Activer le Board/,
       }),
     ).toBeVisible();
     await expect(
@@ -654,7 +652,7 @@ test.describe("Centre de nouvelles visual board", () => {
       .locator(".remote-view-picker")
       .getByRole("button", { name: "Focus" });
     if (await focusMode.isDisabled()) {
-      await page.locator(".remote-layout-picker").getByRole("button", { name: "2" }).click();
+      await page.locator(".remote-layout-picker").getByRole("button", { name: "2 sources" }).click();
       await expect(focusMode).toBeEnabled();
     }
     await focusMode.click();
@@ -710,7 +708,7 @@ test.describe("Centre de nouvelles visual board", () => {
     const boardReloaded = board.waitForEvent("load");
     await page.getByRole("button", { name: /Recharger l’écran/ }).click();
     await boardReloaded;
-    await expect(board.getByText("CENTRE DE NOUVELLES")).toBeVisible();
+    await expect(board.getByRole("heading", { name: "LiveGrid" })).toBeVisible();
     await board.close();
   });
 });

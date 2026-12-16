@@ -11,15 +11,15 @@ function story(id: number, priority: NewsStory["priority"] = "NORMAL"): NewsStor
     url: `https://example.com/${id}`,
     summary: null,
     category: "Canada",
-    published_at: "2026-11-18T14:00:00.000Z",
+    published_at: new Date(Date.now() - id * 60_000).toISOString(),
     fetched_at: "2026-11-18T14:00:00.000Z",
     priority,
     source: "Test",
   };
 }
 
-describe("News feed without featured tile", () => {
-  it("keeps sixteen headlines and the compact badge, not an à la une tile", () => {
+describe("News chronology with a single priority", () => {
+  it("pins a current alert once and keeps the other headlines in the timeline", () => {
     const headlines = Array.from({ length: BOARD_HEADLINE_LIMIT }, (_, index) =>
       story(index + 1, index === 0 ? "BREAKING" : "NORMAL"),
     );
@@ -37,10 +37,13 @@ describe("News feed without featured tile", () => {
       />,
     );
     expect(BOARD_HEADLINE_LIMIT).toBe(16);
-    expect(html.match(/class="nr-headline /g)?.length).toBe(16);
+    expect(html.match(/<li class="lg-story\b/g)?.length).toBe(15);
     expect(html).toContain("nr-breaking-badge");
     expect(html).toContain("ALERTE");
-    expect(html).not.toContain("nr-featured");
+    expect(html).toContain("lg-priority is-urgent");
+    expect(html).toContain("Urgent");
+    expect(html).toContain("Les plus récentes");
+    expect(html.match(/Manchette 1 —/g)?.length).toBe(2); // Label title and single card, never a story row.
     expect(html).not.toContain("À la une");
     expect(html).not.toContain("nr-breaking-bar");
   });

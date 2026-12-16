@@ -10,7 +10,7 @@ export function nextRemotePowerControl(powerState: PowerState): {
     return { command: "standby", label: "Mettre en veille" };
   }
   if (powerState === "standby") {
-    return { command: "signage", label: "Réafficher NEWSROOM" };
+    return { command: "signage", label: "Réafficher le tableau" };
   }
   return { command: "wake", label: "Activer le Board" };
 }

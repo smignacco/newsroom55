@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
@@ -10,17 +11,17 @@ import "@fontsource/sora/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Centre de nouvelles — Information en continu",
-  description: "Premium broadcast intelligence center for Cisco Board Pro 55 G2",
+  title: APP_NAME,
+  description: "En direct, nouvelles, marchés et vues spécialisées, sur tous vos écrans.",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/favicon.png", type: "image/png", sizes: "64x64" }],
-    apple: [{ url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" }],
+    icon: [{ url: "/livegrid.svg", type: "image/svg+xml", sizes: "any" }],
+    apple: [{ url: "/livegrid-180.png", type: "image/png", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Télécommande",
+    title: APP_NAME,
   },
   other: {
     "mobile-web-app-capable": "yes",
@@ -29,7 +30,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07111c",
+  themeColor: "#0b1424",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

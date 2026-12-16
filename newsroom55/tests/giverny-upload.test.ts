@@ -9,6 +9,7 @@ process.env.DATA_DIR = dataDir;
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 const fixture = fs.readFileSync(
@@ -271,6 +272,9 @@ describe("manual 13F XML import", () => {
   });
 
   it("applies a current-month VL onto the first 13F session of that month", async () => {
+    // The fixed November fixture represents the current month for this case.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-18T21:00:00Z"));
     stubFetch();
     const { ingestUploadedFiling, getGivernySummary } = await import("@/lib/giverny/service");
     const { replaceIndexPoints, upsertOfficialMonth } = await import("@/lib/giverny/store");

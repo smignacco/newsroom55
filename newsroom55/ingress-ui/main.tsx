@@ -1,3 +1,4 @@
+import { APP_NAME } from "../src/lib/brand";
 import { useCallback, useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { RemoteControl } from "../src/components/remote/RemoteControl";
@@ -19,18 +20,26 @@ function App() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const unauthorized = useCallback(() => { setData(null); setMode("login"); setMessage("Votre session Newsroom a expiré."); }, []);
-  const load = useCallback(async () => {
-    setMode("loading");
+  const unauthorized = useCallback(() => { setData(null); setMode("login"); setMessage("Votre session a expiré."); }, []);
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch(apiBase + "/api/remote/bootstrap", { cache: "no-store" });
+      const res = await fetch(apiBase + "/api/remote/bootstrap", { cache: "no-store", signal });
       if (res.status === 401) { setMode("login"); return; }
       if (!res.ok) throw new Error("bootstrap");
-      setData(await res.json() as Bootstrap);
+      const bootstrap = await res.json() as Bootstrap;
+      if (signal?.aborted) return;
+      setData(bootstrap);
       setMode("ready");
-    } catch { setMode("error"); }
+    } catch { if (!signal?.aborted) setMode("error"); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void load(controller.signal), 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [load]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,12 +50,13 @@ function App() {
         body: JSON.stringify({ username, password }),
       });
       if (!res.ok) {
-        setMessage(res.status === 429 ? "Trop de tentatives. Réessayez plus tard." : "Identifiants Newsroom invalides.");
+        setMessage(res.status === 429 ? "Trop de tentatives. Réessayez plus tard." : "Identifiants invalides.");
         return;
       }
       setPassword("");
+      setMode("loading");
       await load();
-    } catch { setMessage("Impossible de joindre Newsroom55."); }
+    } catch { setMessage(`Impossible de joindre ${APP_NAME}.`); }
     finally { setBusy(false); }
   }
 
@@ -55,13 +65,13 @@ function App() {
   return <main className="ingress-welcome">
     <section className="ingress-login">
       <div className="ingress-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="26" height="18" rx="3"/><path d="M11 27h10M16 23v4M9 14h4m-2-2v4m8-2h4"/></svg></div>
-      <span className="remote-eyebrow">NEWSROOM55 · HOME ASSISTANT</span>
+      <span className="remote-eyebrow">{APP_NAME} · Home Assistant</span>
       <h1>Télécommande</h1>
       {mode === "loading" ? <p role="status">Connexion au tableau…</p> : mode === "error" ? <>
-        <p role="alert">Newsroom55 ne répond pas. Vérifiez que l’application est démarrée.</p>
-        <button type="button" onClick={() => void load()}>Réessayer</button>
+        <p role="alert">{APP_NAME} ne répond pas. Vérifiez que l’application est démarrée.</p>
+        <button type="button" onClick={() => { setMode("loading"); void load(); }}>Réessayer</button>
       </> : <form onSubmit={login}>
-        <p>Connectez-vous avec votre compte administrateur Newsroom55.</p>
+        <p>Connectez-vous avec votre compte administrateur de {APP_NAME}.</p>
         <label>Nom d’utilisateur<input required autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} /></label>
         <label>Mot de passe<input required type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /></label>
         {message && <p className="ingress-login-error" role="alert">{message}</p>}

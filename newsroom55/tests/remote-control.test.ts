@@ -8,7 +8,7 @@ describe("iPhone remote power control", () => {
     });
     expect(nextRemotePowerControl("standby")).toEqual({
       command: "signage",
-      label: "Réafficher NEWSROOM",
+      label: "Réafficher le tableau",
     });
     expect(nextRemotePowerControl("halfwake")).toMatchObject({
       command: "wake",
