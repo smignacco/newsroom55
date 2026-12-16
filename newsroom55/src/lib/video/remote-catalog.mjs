@@ -17,8 +17,11 @@ export function searchCatalog(db, query) {
       AND (instr(lower(c.name), lower(?)) > 0 OR instr(lower(coalesce(c.tvg_id,'')), lower(?)) > 0
         OR instr(lower(coalesce(c.group_title,'')), lower(?)) > 0
         OR instr(lower(coalesce(p.name,'')), lower(?)) > 0)
-    ORDER BY c.enabled DESC, c.name COLLATE NOCASE, c.id
-    LIMIT 51`).all(term, term, term, term);
+    ORDER BY CASE WHEN lower(c.name) = lower(?) THEN 0
+      WHEN instr(lower(c.name), lower(?)) = 1 THEN 1
+      WHEN instr(lower(c.name), lower(?)) > 0 THEN 2 ELSE 3 END,
+      c.enabled DESC, c.name COLLATE NOCASE, c.id
+    LIMIT 51`).all(term, term, term, term, term, term, term);
   return {
     more: rows.length > 50,
     channels: rows.slice(0, 50).map(row => ({
@@ -39,27 +42,29 @@ export function readyCatalogChannel(db, id) {
   return Boolean(row && storedDirect(db, row));
 }
 
-export async function prepareCatalogChannel(db, id) {
+/** @returns {Promise<"ready" | "missing" | "unsupported" | "busy" | "unreachable" | "changed">} */
+export async function prepareCatalogChannel(db, id, probe = probeCatalogUrl) {
   const row = catalogRow(db, id);
-  if (!row) return false;
-  if (storedDirect(db, row)) return true;
+  if (!row) return "missing";
+  if (storedDirect(db, row)) return "ready";
   const url = probeCandidate(row.stream_ref || "", row.stream_referrer);
-  if (!url) return false;
+  if (!url) return "unsupported";
   const key = row.id + ":" + url.href;
   if (activeProbes.has(key)) return activeProbes.get(key);
-  if (activeProbes.size >= 2 || (failures.get(key) ?? 0) > Date.now()) return false;
+  if (activeProbes.size >= 2) return "busy";
+  if ((failures.get(key) ?? 0) > Date.now()) return "unreachable";
   const pending = (async () => {
     try {
-      const origins = await probeCatalogUrl(url);
+      const origins = await probe(url);
       const fresh = catalogRow(db, id);
-      if (fresh?.stream_ref !== row.stream_ref || fresh.stream_referrer !== row.stream_referrer) return false;
+      if (fresh?.stream_ref !== row.stream_ref || fresh.stream_referrer !== row.stream_referrer) return /** @type {const} */ ("changed");
       db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
         .run("iptv_direct_" + id, JSON.stringify({ url: row.stream_ref, origins }));
-      return true;
+      return /** @type {const} */ ("ready");
     } catch {
       if (failures.size >= 256) failures.delete(failures.keys().next().value);
       failures.set(key, Date.now() + 60_000);
-      return false;
+      return /** @type {const} */ ("unreachable");
     } finally {
       activeProbes.delete(key);
     }

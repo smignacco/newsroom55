@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.46
+
+- Sépare les commandes défilantes de l’en-tête et de la barre du bas sur iPhone.
+- Donne la priorité aux chaînes correspondant au nom recherché et explique, dans la télécommande, pourquoi un flux n’a pas pu être ajouté.
+- Les flux compatibles sont sélectionnables sans activation manuelle préalable. Les protections de lecture directe et l’authentification sont inchangées.
+
 ## 1.0.0-ha.45
 
 - NEWSROOM55 devient **LiveGrid** : palette bleu nuit et cyan sur le Board, au chalet et dans la télécommande.

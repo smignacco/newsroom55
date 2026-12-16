@@ -1,8 +1,8 @@
 /* Remote panel: deliberately scoped to Home Assistant, not the broadcast display. */
 html { font-size: 16px; color-scheme: dark; }
 body { background: #101215; }
-.remote-embedded { max-width: 48rem; padding: 0 1rem 5.75rem; background: transparent; }
-.remote-embedded .remote-header { margin: 0 -1rem; padding: 1rem; }
+.remote-embedded { max-width: 48rem; background: transparent; }
+.remote-embedded .remote-header { padding: .65rem 1rem; }
 .remote-embedded .remote-header h1 { font-size: 1.55rem; }
 .remote-embedded .remote-connection { max-width: 12rem; }
 .remote-embedded .remote-section-card { padding: 1rem; }
@@ -35,8 +35,9 @@ body { background: #101215; }
 .ingress-login button:disabled { opacity: .55; }
 .ingress-login .ingress-login-error { color: #ffb4b4; margin: 0; }
 @media (min-width: 850px) {
-  .remote-embedded { max-width: 78rem; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); grid-template-areas: "header header" "views views" "live sources" "news settings"; gap: 1rem; align-content: start; align-items: start; padding: 0 1.6rem 5rem; }
-  .remote-embedded .remote-header { grid-area: header; margin: 0 -1.6rem; padding: 1.2rem 1.6rem; }
+  .remote-embedded { max-width: 78rem; }
+  .remote-embedded .remote-content { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); grid-template-areas: "views views" "live sources" "news settings"; gap: 1rem; align-content: start; align-items: start; padding: 1rem 1.6rem; }
+  .remote-embedded .remote-header { padding: 1.2rem 1.6rem; }
   .remote-embedded #remote-views { grid-area: views; }
   .remote-embedded #remote-live { grid-area: live; }
   .remote-embedded #remote-sources { grid-area: sources; }
@@ -45,5 +46,5 @@ body { background: #101215; }
   .remote-embedded .remote-section-card, .remote-embedded .remote-now { margin: 0; }
   .remote-embedded .remote-bottom-nav { max-width: 48rem; border: 1px solid #3b4047; border-radius: 1rem 1rem 0 0; }
 }
-@media (prefers-reduced-motion: reduce) { .remote-embedded { scroll-behavior: auto; } .remote-embedded * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .remote-embedded .remote-content { scroll-behavior: auto; } .remote-embedded * { transition: none !important; } }
 .ingress-login :is(input,button):focus-visible { outline: 2px solid #f0c976; outline-offset: 3px; }

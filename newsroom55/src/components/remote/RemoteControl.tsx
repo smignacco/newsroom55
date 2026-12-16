@@ -72,6 +72,7 @@ export function RemoteControl({
   const [health, setHealth] = useState(initialHealth);
   const [pending, setPending] = useState<Action | null>(null);
   const [error, setError] = useState("");
+  const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
   const [connected, setConnected] = useState(true);
   const [roomOsSynchronized, setRoomOsSynchronized] = useState(false);
@@ -114,9 +115,9 @@ export function RemoteControl({
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  async function update(payload: object, action: Action, success = "") {
+  async function update(payload: object, action: Action, success = "", reportError = setError) {
     setPending(action);
-    setError("");
+    reportError("");
     setNotice("");
     try {
       const response = await fetch(`${apiBase}/api/admin/control`, {
@@ -130,7 +131,7 @@ export function RemoteControl({
         | null;
       if (!response.ok) {
         if (response.status === 401) onUnauthorized?.();
-        setError(data && "error" in data && data.error ? data.error : "La commande a échoué.");
+        reportError(data && "error" in data && data.error ? data.error : "La commande a échoué.");
         return false;
       }
       setState(current => ({ ...current, ...data as RemoteControlState }));
@@ -139,7 +140,7 @@ export function RemoteControl({
       if (success) setNotice(success);
       return true;
     } catch {
-      setError("Impossible de joindre le serveur.");
+      reportError("Impossible de joindre le serveur.");
       return false;
     } finally {
       setPending(null);
@@ -224,11 +225,17 @@ export function RemoteControl({
     );
   }
 
+  function openCatalog(slot: number | null) {
+    setCatalogError("");
+    setError("");
+    setCatalogSlot(slot);
+  }
+
   async function setSource(slot: number, channelId: number, choice?: CatalogChoice) {
     const next = [...selectedIds];
     const duplicate = next.indexOf(channelId);
     if (duplicate >= 0 && slot === next.length) {
-      setError("Cette chaîne est déjà affichée. Choisis une autre chaîne pour ajouter une source.");
+      (choice ? setCatalogError : setError)("Cette chaîne est déjà affichée. Choisis une autre chaîne pour ajouter une source.");
       return;
     }
     if (duplicate >= 0 && duplicate !== slot) {
@@ -248,6 +255,7 @@ export function RemoteControl({
       { channelIds: next, audioChannelId, focusChannelId, ...(choice ? { catalogChannelId: choice.id } : {}) },
       `source-${slot}`,
       `Source ${slot + 1} mise à jour.`,
+      choice ? setCatalogError : setError,
     );
     if (applied && choice) {
       setChannels(current => current.some(channel => channel.id === choice.id) ? current : [
@@ -295,6 +303,7 @@ export function RemoteControl({
         </div>
       </header>
 
+      <div className="remote-content">
       <section id="remote-views" className="remote-control-section remote-section-card remote-now" aria-label="Affichage partagé">
         <div className="remote-section-title"><h2>Affichage partagé</h2><span>Tous les écrans</span></div>
         <div className="remote-quick-grid remote-view-switch">
@@ -521,7 +530,7 @@ export function RemoteControl({
                 </div>
                 <button type="button" aria-label={`Changer la chaîne de la source ${slot + 1}`}
                   aria-expanded={catalogSlot === slot} disabled={pending !== null}
-                  onClick={() => setCatalogSlot(catalogSlot === slot ? null : slot)}>
+                  onClick={() => openCatalog(catalogSlot === slot ? null : slot)}>
                   {pending === `source-${slot}` && catalogSlot === slot ? "Vérification du direct…" : "Changer de chaîne"}
                 </button>
                 <div className="remote-source-actions">
@@ -559,7 +568,7 @@ export function RemoteControl({
                   </button>
                 </div>
                 {catalogSlot === slot && <CatalogPicker apiBase={apiBase} slot={slot} disabled={pending !== null}
-                  onClose={() => setCatalogSlot(null)} onSelect={choice => void setSource(slot, choice.id, choice)} />}
+                  error={catalogError} onClose={() => openCatalog(null)} onSelect={choice => void setSource(slot, choice.id, choice)} />}
               </article>
             );
           })}
@@ -567,11 +576,11 @@ export function RemoteControl({
         {selectedIds.length < 4 && (
           <div className="remote-source-grid">
             <button type="button" disabled={pending !== null} aria-expanded={catalogSlot === selectedIds.length}
-              onClick={() => setCatalogSlot(catalogSlot === selectedIds.length ? null : selectedIds.length)}>
+              onClick={() => openCatalog(catalogSlot === selectedIds.length ? null : selectedIds.length)}>
               {pending === `source-${selectedIds.length}` ? "Vérification du direct…" : "Ajouter une source IPTV"}
             </button>
             {catalogSlot === selectedIds.length && <CatalogPicker apiBase={apiBase} slot={selectedIds.length} disabled={pending !== null}
-              onClose={() => setCatalogSlot(null)}
+              error={catalogError} onClose={() => openCatalog(null)}
               onSelect={choice => void setSource(selectedIds.length, choice.id, choice)} />}
           </div>
         )}
@@ -653,8 +662,6 @@ export function RemoteControl({
         </div>
       </section>
 
-      {error ? <div className="remote-error" role="alert">{error}</div> : null}
-      {notice ? <div className="remote-notice" role="status">{notice}</div> : null}
 
       {!embedded && (
         <aside className="remote-install-hint">
@@ -664,6 +671,11 @@ export function RemoteControl({
       )}
       {footer && <footer className="remote-footer">{footer}</footer>}
 
+      </div>
+      {error || notice ? <div className="remote-feedback">
+        {error ? <div className="remote-error" role="alert">{error}</div> : null}
+        {notice ? <div className="remote-notice" role="status">{notice}</div> : null}
+      </div> : null}
       <nav className="remote-bottom-nav" aria-label="Navigation de la télécommande">
         <a href="#remote-views">Direct</a>
         <a href="#remote-sources">Sources</a>

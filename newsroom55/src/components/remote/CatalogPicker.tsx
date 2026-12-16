@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type CatalogChoice = {
   id: number;
@@ -10,14 +10,19 @@ export type CatalogChoice = {
   direct: "ready" | "unverified" | "unsupported";
 };
 
-export function CatalogPicker({ slot, disabled, onSelect, onClose, apiBase = "" }: {
+export function CatalogPicker({ slot, disabled, onSelect, onClose, error, apiBase = "" }: {
   slot: number;
   apiBase?: string;
   disabled: boolean;
+  error: string;
   onSelect: (choice: CatalogChoice) => void;
   onClose: () => void;
 }) {
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  useEffect(() => {
+    searchInput.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   const [result, setResult] = useState<{ query: string; channels: CatalogChoice[]; more: boolean } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -45,11 +50,12 @@ export function CatalogPicker({ slot, disabled, onSelect, onClose, apiBase = "" 
     <section className="remote-catalog" aria-label={`Catalogue IPTV, source ${slot + 1}`}>
       <label>
         Chercher une chaîne IPTV
-        <input autoFocus type="search" maxLength={80} value={query}
+        <input ref={searchInput} type="search" maxLength={80} value={query}
           onChange={event => { setResult(null); setFailed(null); setQuery(event.target.value); }}
           placeholder="Nom, groupe ou pays" />
       </label>
       <button type="button" onClick={onClose}>Fermer</button>
+      {error && <p className="remote-catalog-error" role="alert">{error}</p>}
       {failed === query ? <p role="status">Impossible de charger le catalogue.</p>
         : result?.query !== query ? <p role="status">Recherche…</p>
         : <>
@@ -59,7 +65,7 @@ export function CatalogPicker({ slot, disabled, onSelect, onClose, apiBase = "" 
             <button type="button" disabled={disabled || choice.direct === "unsupported"} onClick={() => onSelect(choice)}>
               <strong>{choice.name}</strong>
               <small>{[choice.playlist, choice.group, choice.direct === "ready" ? "Direct validé" :
-                choice.direct === "unverified" ? "Vérifier et sélectionner" : "Format non compatible"].filter(Boolean).join(" · ")}</small>
+                choice.direct === "unverified" ? "Vérifié à la sélection" : "Pas de direct compatible"].filter(Boolean).join(" · ")}</small>
             </button>
           </li>)}</ul>
         </>}

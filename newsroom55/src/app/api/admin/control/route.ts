@@ -124,12 +124,21 @@ export async function PATCH(req: NextRequest) {
     parsed.data.channelIds ??
     (parsed.data.channelId !== undefined ? [parsed.data.channelId] : current.channelIds);
   const catalogId = parsed.data.catalogChannelId;
-  if (catalogId !== undefined && (
-    !parsed.data.channelIds?.includes(catalogId) ||
-    parsed.data.power || parsed.data.volume ||
-    !(await prepareCatalogChannel(getDb(), catalogId))
-  )) {
-    return NextResponse.json({ error: "Cette chaîne du catalogue n’est pas validée en lecture directe." }, { status: 409 });
+  if (catalogId !== undefined) {
+    if (!parsed.data.channelIds?.includes(catalogId) || parsed.data.power || parsed.data.volume) {
+      return NextResponse.json({ error: "Sélection de chaîne invalide." }, { status: 400 });
+    }
+    const result = await prepareCatalogChannel(getDb(), catalogId);
+    if (result !== "ready") {
+      const messages = {
+        missing: "Cette chaîne n’est plus dans le catalogue.",
+        unsupported: "Cette adresse ne permet pas la lecture directe. Essaie une autre version de la chaîne.",
+        busy: "Deux directs sont déjà en cours de vérification. Réessaie dans quelques secondes.",
+        unreachable: "Impossible de lire ce flux directement pour l’instant. Essaie une autre version de la chaîne ou réessaie dans une minute.",
+        changed: "Le lien de cette chaîne a changé. Réessaie.",
+      };
+      return NextResponse.json({ error: messages[result] }, { status: result === "busy" ? 503 : 409 });
+    }
   }
   if (parsed.data.channelIds || parsed.data.channelId !== undefined) {
     const placeholders = requestedIds.map(() => "?").join(",");

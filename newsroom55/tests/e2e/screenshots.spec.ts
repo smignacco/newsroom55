@@ -592,7 +592,24 @@ test.describe("Centre de nouvelles visual board", () => {
     ).toBeVisible();
     await expect(page.getByText("SOUS-TITRES")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
-    await expect(page.getByLabel("Chaîne de la source 1")).toBeVisible();
+    await page.getByRole("link", { name: "Sources", exact: true }).click();
+    const controls = page.locator(".remote-content");
+    await expect.poll(() => controls.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    const boxes = await page.locator(".remote-shell").evaluate(element => {
+      const edge = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+      return {
+        chromeBottom: edge(".remote-header").bottom,
+        contentTop: edge(".remote-content").top,
+        contentBottom: edge(".remote-content").bottom,
+        navTop: edge(".remote-bottom-nav").top,
+        navBottom: edge(".remote-bottom-nav").bottom,
+        viewport: innerHeight,
+      };
+    });
+    expect(boxes.chromeBottom).toBeLessThanOrEqual(boxes.contentTop);
+    expect(boxes.contentBottom).toBeLessThanOrEqual(boxes.navTop);
+    expect(boxes.navBottom).toBeLessThanOrEqual(boxes.viewport);
+    await expect(page.getByRole("button", { name: "Changer la chaîne de la source 1" })).toBeVisible();
     await expect(page.locator(".remote-view-picker")).toContainText("Focus");
     await expect(page.getByRole("heading", { name: "Réglages" })).toBeVisible();
     await expect(page.getByLabel("Afficher le panneau")).toBeVisible();

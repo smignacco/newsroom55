@@ -4192,16 +4192,8 @@ textarea {
 .remote-shell {
   --remote-cyan: #35c6f4;
   --remote-green: #36d399;
-  height: 100dvh;
-  min-height: 100dvh;
   max-width: 34rem;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
   margin: 0 auto;
-  padding: max(1.25rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom));
   color: #eef7fb;
   background:
     radial-gradient(circle at 100% 0%, rgba(53, 198, 244, 0.16), transparent 36%),
@@ -4699,18 +4691,7 @@ textarea {
 }
 
 /* iPhone-first remote surface */
-.remote-shell {
-  scroll-behavior: smooth;
-  padding: max(0.75rem, env(safe-area-inset-top)) 0.85rem
-    calc(6.25rem + env(safe-area-inset-bottom));
-}
-
 .remote-header {
-  position: sticky;
-  z-index: 20;
-  top: 0;
-  margin: -0.75rem -0.85rem 0;
-  padding: max(0.8rem, env(safe-area-inset-top)) 1rem 0.8rem;
   border-bottom: 1px solid rgba(130, 184, 211, 0.12);
   background: rgba(5, 12, 19, 0.92);
   -webkit-backdrop-filter: blur(18px);
@@ -4920,30 +4901,10 @@ textarea {
   opacity: 0.5;
 }
 
-.remote-error,
-.remote-notice {
-  position: fixed;
-  z-index: 35;
-  right: 1rem;
-  bottom: calc(5rem + env(safe-area-inset-bottom));
-  left: 1rem;
-  max-width: 32rem;
-  margin: 0 auto;
-  box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.4);
-}
-
 .remote-bottom-nav {
-  position: fixed;
-  z-index: 30;
-  right: 0;
-  bottom: 0;
-  left: 0;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   width: 100%;
-  max-width: 34rem;
-  margin: 0 auto;
-  padding: 0.45rem 0.55rem calc(0.45rem + env(safe-area-inset-bottom));
   border-top: 1px solid rgba(130, 184, 211, 0.16);
   background: rgba(5, 12, 19, 0.94);
   -webkit-backdrop-filter: blur(18px);
@@ -5126,7 +5087,6 @@ textarea {
   --remote-subtle: #b6bbc3;
   background: #101215;
   color: #f5f5f0;
-  scroll-padding-block: 5.6rem calc(5rem + env(safe-area-inset-bottom));
 }
 .remote-shell .remote-header {
   background: #101215;
@@ -5215,11 +5175,7 @@ textarea {
 }
 .remote-shell .remote-bottom-nav a { color: #dddfe1; font-size: max(.76rem, 12px); }
 .remote-shell .remote-bottom-nav a:active { background: #393124; color: #fff3d6; }
-@media (prefers-reduced-motion: reduce) {
-  .remote-shell { scroll-behavior: auto; }
-}
-.nr-board, .remote-shell { height: 100vh; height: 100dvh; }
-.remote-shell { min-height: 100vh; min-height: 100dvh; }
+.nr-board { height: 100vh; height: 100dvh; }
 .remote-shell .remote-control-section { scroll-margin-top: .6rem; }
 .remote-shell .remote-volume-row { grid-template-columns: max(44px, 3rem) minmax(0, 1fr) max(44px, 3rem); }
 .remote-shell .remote-footer a { display: inline-flex; align-items: center; }
@@ -5365,3 +5321,56 @@ textarea {
 .remote-shell .remote-quick-action:focus-visible,
 .remote-shell :is(a,button,input,select):focus-visible { outline-color: #6ce4ff; }
 .nr-board .nr-news:has(.lg-priority) .nr-breaking-badge { display: none; }
+
+
+/* Own the iOS safe areas once, outside the independently scrolling controls.
+   No sticky/fixed chrome or negative margins over interactive content. */
+.remote-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+}
+.remote-shell .remote-header {
+  position: static;
+  flex: none;
+  gap: .5rem;
+  margin: 0;
+  padding: .65rem .85rem;
+}
+.remote-content {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 0 .85rem .85rem;
+  scroll-padding-block: .55rem;
+}
+.remote-shell .remote-bottom-nav {
+  position: static;
+  flex: none;
+  max-width: none;
+  padding: .25rem .45rem;
+}
+.remote-feedback { flex: none; padding: .35rem .85rem; }
+.remote-feedback :is(.remote-error,.remote-notice) {
+  position: static;
+  max-width: none;
+  margin: 0;
+  box-shadow: none;
+}
+.remote-shell .remote-catalog-error {
+  color: #ffb6ba;
+  overflow-wrap: anywhere;
+}
+.remote-source-grid article > .remote-catalog { min-width: 0; }
+@media (max-width: 24rem) {
+  .remote-shell .remote-header h1 { font-size: 1.15rem; }
+  .remote-shell .remote-connection { max-width: 8rem; }
+  .remote-source-grid article strong { white-space: normal; overflow-wrap: anywhere; }
+}
