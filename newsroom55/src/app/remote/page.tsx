@@ -27,7 +27,7 @@ export default async function RemotePage() {
       channels={channels}
       initialHealth={healthSettings()}
       stories={listStories(20)}
-      footer={<><Link href="/">Voir le tableau</Link><Link href="/admin">Administration</Link></>}
+      footer={<><Link href="/mobile">LiveGrid sur iPhone</Link><Link href="/">Voir le tableau</Link><Link href="/admin">Administration</Link></>}
     />
   );
 }

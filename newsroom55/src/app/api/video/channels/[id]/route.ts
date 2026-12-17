@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { boot } from "@/lib/boot";
 import { getDb } from "@/lib/database";
+import { readSession } from "@/lib/security/auth";
+import { activeCatalogCondition } from "@/lib/video/remote-catalog.mjs";
 import { storedDirect } from "@/lib/video/direct-catalog-state.mjs";
 
 export const runtime = "nodejs";
@@ -16,7 +18,11 @@ type ChannelRow = {
   tvg_id: string | null;
 };
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const mobile = new URL(request.url).searchParams.get("view") === "mobile";
+  if (mobile && !(await readSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "cache-control": "private, no-store" } });
+  }
   await boot();
   const { id } = await context.params;
   const channelId = Number(id);
@@ -27,7 +33,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const channel = db
     .prepare(
       `SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source, tvg_id
-       FROM tv_channels WHERE id = ? AND enabled = 1`,
+       FROM tv_channels c WHERE id = ? AND ${mobile ? `(${activeCatalogCondition})` : "enabled = 1"}`,
     )
     .get(channelId) as ChannelRow | undefined;
   if (!channel) return NextResponse.json({ error: "Channel is not enabled" }, { status: 404 });
@@ -54,6 +60,6 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       mode: "hls",
       compatibility: "unverified",
     },
-    { headers: { "cache-control": "no-store" } },
+    { headers: { "cache-control": mobile ? "private, no-store" : "no-store" } },
   );
 }

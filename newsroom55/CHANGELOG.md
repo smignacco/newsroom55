@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.48
+
+- Ajoute `/mobile` : direct local, recherche IPTV, fil chronologique et commandes des écrans dans une seule vue iPhone.
+- Un seul flux joue sur le téléphone; changer de chaîne sur iPhone ne modifie ni le Board ni la télé.
+- Conserve la télécommande existante et permet d’ajouter la nouvelle vue à l’écran d’accueil.
+
 ## 1.0.0-ha.47
 
 - Nouvelle signature LiveGrid : mosaïque à quatre cases, accent corail et logo commun au Board, à la télé du chalet et à la télécommande.

@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import { boot } from "@/lib/boot";
+import { getDb } from "@/lib/database";
+import { mobileChannelCondition, mobileSnapshot } from "@/lib/mobile-snapshot";
+import { requireAdmin } from "@/lib/security/auth";
+import { prepareCatalogChannel } from "@/lib/video/remote-catalog.mjs";
+import { describePublicChannel, type ChannelDescriptorRow } from "@/lib/video/public-descriptor";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+const headers = { "cache-control": "private, no-store" };
+
+export async function GET(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+  await boot();
+  return NextResponse.json(mobileSnapshot(), { headers });
+}
+
+export async function POST(req: NextRequest) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+  const data = await req.json().catch(() => null);
+  const id = data?.id;
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) {
+    return NextResponse.json({ error: "Chaîne invalide." }, { status: 400, headers });
+  }
+  await boot();
+  const db = getDb();
+  const outcome = await prepareCatalogChannel(db, id);
+  if (outcome !== "ready") {
+    return NextResponse.json({ error: outcome === "busy" ? "Vérification en cours. Réessaie dans quelques secondes."
+      : "Ce flux n’est pas disponible en direct. Essaie une autre version de la chaîne." },
+    { status: outcome === "busy" ? 503 : 409, headers });
+  }
+  const row = db.prepare(`SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source, tvg_id, is_default, status
+    FROM tv_channels c WHERE id = ? AND ${mobileChannelCondition}`).get(id) as ChannelDescriptorRow | undefined;
+  const channel = row && describePublicChannel(db, row);
+  if (!channel?.directAvailable) return NextResponse.json({ error: "Le flux a changé. Réessaie." }, { status: 409, headers });
+  return NextResponse.json({ channel }, { headers });
+}

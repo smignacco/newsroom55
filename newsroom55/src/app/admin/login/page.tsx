@@ -25,7 +25,7 @@ export default function AdminLoginPage() {
         return;
       }
       const requested = new URLSearchParams(window.location.search).get("next");
-      window.location.assign(requested === "/remote" ? "/remote" : "/admin");
+      window.location.assign(requested === "/remote" || requested === "/mobile" ? requested : "/admin");
     } catch {
       setError("Connexion impossible");
       setPending(false);

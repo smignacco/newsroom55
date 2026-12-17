@@ -15,12 +15,14 @@ export function HlsPlayer({
   concurrentStreams,
   onState,
   startDelayMs = 0,
+  personal = false,
 }: {
   channel: PublicChannel;
   muted: boolean;
   volume?: number;
   concurrentStreams: number;
   startDelayMs?: number;
+  personal?: boolean;
   onState: (state: PlaybackState, message?: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -155,14 +157,14 @@ export function HlsPlayer({
       void (async () => {
         try {
           // Recheck the public source after a disconnect. Never relay media through the Pi.
-          const response = await fetch(`/api/video/channels/${channel.id}`, {
+          const response = await fetch(`/api/video/channels/${channel.id}${personal ? "?view=mobile" : ""}`, {
             cache: "no-store",
             signal: controller.signal,
           });
           if (!active) return;
-          if ([404, 409].includes(response.status)) {
+          if ([401, 403, 404, 409].includes(response.status)) {
             cleanup();
-            onState("error", "Source non compatible avec le direct.");
+            onState("error", response.status === 401 || response.status === 403 ? "Session expirée. Reconnecte-toi pour regarder ce direct." : "Source non compatible avec le direct.");
             return;
           }
           const data = (await response.json()) as { playbackUrl?: string; restrictedOrigins?: string[] };
@@ -233,7 +235,7 @@ export function HlsPlayer({
       current?.cleanup();
       onState("idle");
     };
-  }, [channel.id, channel.playbackRevision, concurrentStreams, onState, startDelayMs]);
+  }, [channel.id, channel.playbackRevision, concurrentStreams, onState, personal, startDelayMs]);
 
   return (
     <video

@@ -54,6 +54,7 @@ export function RemoteControl({
   apiBase = "",
   embedded = false,
   footer,
+  inline = false,
   onUnauthorized,
 }: {
   csrf: string;
@@ -64,6 +65,7 @@ export function RemoteControl({
   apiBase?: string;
   embedded?: boolean;
   footer?: ReactNode;
+  inline?: boolean;
   onUnauthorized?: () => void;
 }) {
   const [channels, setChannels] = useState(initialChannels);
@@ -265,9 +267,10 @@ export function RemoteControl({
       setCatalogSlot(null);
     }
   }
+  const Wrapper = inline ? "div" : "main";
   return (
-    <main className={`remote-shell${embedded ? " remote-embedded" : ""}`}>
-      <header className="remote-header">
+    <Wrapper className={`remote-shell${embedded ? " remote-embedded" : ""}${inline ? " remote-inline" : ""}`}>
+      {!inline && <header className="remote-header">
         <div className="lg-remote-lockup">
           <LiveGridMark className="lg-remote-mark" />
           <div>
@@ -301,7 +304,7 @@ export function RemoteControl({
             }`}
           />
         </div>
-      </header>
+      </header>}
 
       <div className="remote-content">
       <section id="remote-views" className="remote-control-section remote-section-card remote-now" aria-label="Affichage partagé">
@@ -663,7 +666,7 @@ export function RemoteControl({
       </section>
 
 
-      {!embedded && (
+      {!embedded && !inline && (
         <aside className="remote-install-hint">
           <span>RACCOURCI IPHONE</span>
           <p>Dans Safari : Partager → Sur l’écran d’accueil.</p>
@@ -676,12 +679,12 @@ export function RemoteControl({
         {error ? <div className="remote-error" role="alert">{error}</div> : null}
         {notice ? <div className="remote-notice" role="status">{notice}</div> : null}
       </div> : null}
-      <nav className="remote-bottom-nav" aria-label="Navigation de la télécommande">
+      {!inline && <nav className="remote-bottom-nav" aria-label="Navigation de la télécommande">
         <a href="#remote-views">Direct</a>
         <a href="#remote-sources">Sources</a>
         <a href="#remote-news">Nouvelles</a>
         <a href="#remote-settings">Réglages</a>
-      </nav>
-    </main>
+      </nav>}
+    </Wrapper>
   );
 }

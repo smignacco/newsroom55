@@ -145,3 +145,11 @@ disponibilité selon la région ou le codec.
 ## Télécommande dans Home Assistant (Ingress)
 
 Après la mise à jour vers ha.44, ouvrir Paramètres → Applications → NEWSROOM55 et activer **Afficher dans la barre latérale**. Le menu **Newsroom Remote** ouvre la télécommande, sur le réseau local ou via l'accès distant Home Assistant. La première ouverture requiert le compte administrateur Newsroom55; la session existante est valable jusqu'à 12 heures. Le port interne 8099 n'est pas publié. Les ports 3000 et 3080, le Board et le chalet restent inchangés. La télécommande directe /remote demeure disponible en secours.
+
+### LiveGrid sur iPhone
+
+Sur le réseau privé ou via Tailscale, ouvre `/mobile` à partir de la même adresse que le Board, puis connecte-toi avec le compte LiveGrid. Dans Safari, utilise Partager → Sur l’écran d’accueil pour ouvrir directement cette vue.
+
+- **Direct** : la chaîne, le son et la lecture sont propres à ce téléphone. La recherche vérifie les chaînes du catalogue sans les activer sur le Board. La vidéo se lit depuis le diffuseur, sans relais sur le Pi, et s’arrête en quittant l’onglet Direct ou en passant l’app en arrière-plan.
+- **Actualités** : manchette prioritaire, fil chronologique, filtres et résumé avec lien vers le média.
+- **Écrans** : la télécommande intégrée pilote les écrans synchronisés; ces commandes peuvent en changer la disposition, la source ou le volume. Les anciennes adresses du Board, du chalet et de la télécommande ne changent pas.
