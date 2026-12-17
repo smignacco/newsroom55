@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.49
+
+- Ajoute une mosaïque de un à quatre flux directs sur iPhone, avec une seule chaîne audible à la fois.
+- Sous-titres automatiques si le flux est muet, toujours actifs ou désactivés, selon les pistes du diffuseur.
+- Réunit Direct, Actualités et Écrans dans LiveGrid; le raccourci /remote ouvre désormais l’onglet Écrans.
+
 ## 1.0.0-ha.48
 
 - Ajoute `/mobile` : direct local, recherche IPTV, fil chronologique et commandes des écrans dans une seule vue iPhone.

@@ -67,3 +67,24 @@
 .content :global(.remote-inline .remote-content) { overflow: visible; flex: none; }
 .content :global(.remote-inline .remote-feedback) { position: sticky; bottom: 0; z-index: 1; background: #101d2e; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+
+.count { display: flex; gap: 2px; background: #0a1423; border: 1px solid #30455e; border-radius: .55rem; padding: 2px; }
+.count button { min-width: clamp(34px, 10vw, 44px); min-height: 44px; padding: 0; border-radius: .38rem; font-weight: 700; }
+.count button[aria-pressed="true"] { background: #75e3f7; color: #0a1e29; }
+.mosaic { display: grid; gap: .4rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.mosaic[data-count="1"] { grid-template-columns: minmax(0,1fr); }
+.mosaic[data-count="3"] .tile:first-child { grid-column: span 2; }
+.tile { min-width: 0; border: 1px solid #354963; border-radius: .55rem; overflow: hidden; background: #0a1423; }
+.tile[data-selected="true"] { border-color: #75e3f7; }
+.tile .player { border-radius: 0; }
+.tile > button { display: flex; align-items: center; width: 100%; gap: .38rem; min-height: 44px; padding: .2rem .4rem; text-align: left; }
+.tile > button[aria-pressed="true"] { background: #203a50; }
+.tile > button b { color: #a6edfb; font-size: 11px; }
+.tile > button span { min-width: 0; font-weight: 700; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile > button small { color: #a6edfb; margin-left: auto; }
+.mosaic:not([data-count="1"]) .videoPlaceholder { padding: .15rem; font-size: 11px; line-height: 1.15; }
+.mosaic:not([data-count="1"]) .videoPlaceholder span { display: none; }
+.options { display: flex; gap: .45rem; margin-bottom: .55rem; align-items: end; }
+.options label { display: grid; flex: 1; min-width: 0; gap: .2rem; color: #b6c8dc; font-size: 12px; }
+.options select { width: 100%; min-height: 44px; padding: .4rem; border: 1px solid #425a74; border-radius: .55rem; background: #101a29; color: #f2f6fc; font-size: 16px; }
+.player video::cue { background-color: rgba(0,0,0,.78); color: #fff; }

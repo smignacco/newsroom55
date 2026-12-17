@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Hls, { FetchLoader } from "hls.js";
+import { selectTextTrack } from "@/lib/video/captions";
 import type { PublicChannel } from "@/lib/video/player";
 import { hlsBufferProfile } from "@/lib/video/buffer-profile";
 import { HLS_HEALTH_CHECK_MS, hlsReconnectDelay, trackHlsProgress } from "@/lib/video/reconnect";
@@ -16,6 +17,7 @@ export function HlsPlayer({
   onState,
   startDelayMs = 0,
   personal = false,
+  captions = false,
 }: {
   channel: PublicChannel;
   muted: boolean;
@@ -23,10 +25,19 @@ export function HlsPlayer({
   concurrentStreams: number;
   startDelayMs?: number;
   personal?: boolean;
+  captions?: boolean;
   onState: (state: PlaybackState, message?: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const resumeRef = useRef<(() => void) | null>(null);
+
+  const captionsRef = useRef(captions);
+  const syncCaptionsRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    captionsRef.current = captions;
+    syncCaptionsRef.current?.();
+  }, [captions]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -60,6 +71,27 @@ export function HlsPlayer({
       let blocked = false;
       let playPending = false;
       let showingPlayback = false;
+
+      function syncCaptions() {
+        if (!personal || !video || !active) return;
+        const show = captionsRef.current;
+        if (hls && hls.subtitleTracks.length) {
+          hls.subtitleDisplay = show;
+          if (show && hls.subtitleTrack === -1) {
+            const preferred = hls.subtitleTracks.findIndex(t => t.default);
+            hls.subtitleTrack = Math.max(0, preferred);
+          } else if (!show && hls.subtitleTrack !== -1) {
+            hls.subtitleTrack = -1;
+          }
+          return;
+        }
+        selectTextTrack(Array.from(video.textTracks), show);
+      }
+      if (personal) {
+        syncCaptionsRef.current = syncCaptions;
+        video.textTracks.addEventListener("addtrack", syncCaptions);
+        video.addEventListener("loadedmetadata", syncCaptions);
+      }
 
       function retry() {
         if (!active || stopped) return;
@@ -139,6 +171,11 @@ export function HlsPlayer({
         video.removeEventListener("error", retry);
         video.removeEventListener("ended", retry);
         if (resumeRef.current === resume) resumeRef.current = null;
+        if (personal) {
+          video.textTracks.removeEventListener("addtrack", syncCaptions);
+          video.removeEventListener("loadedmetadata", syncCaptions);
+          if (syncCaptionsRef.current === syncCaptions) syncCaptionsRef.current = null;
+        }
         hls?.destroy();
         video.pause();
         video.removeAttribute("src");
@@ -199,10 +236,11 @@ export function HlsPlayer({
               },
             }),
             enableWorker: true,
-            enableWebVTT: false,
-            enableIMSC1: false,
-            enableCEA708Captions: false,
-            renderTextTracksNatively: false,
+            enableWebVTT: personal,
+            enableIMSC1: personal,
+            enableCEA708Captions: personal,
+            renderTextTracksNatively: personal,
+            capLevelToPlayerSize: personal,
             lowLatencyMode: false,
             backBufferLength: profile.backSeconds,
             maxBufferLength: profile.forwardSeconds,
@@ -212,6 +250,7 @@ export function HlsPlayer({
             liveMaxLatencyDurationCount: 12,
             maxBufferHole: 0.5,
           });
+          if (personal) hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => queueMicrotask(syncCaptions));
           hls.on(Hls.Events.MANIFEST_PARSED, () => void play());
           hls.on(Hls.Events.ERROR, (_event, details) => {
             if (details.fatal) retry();

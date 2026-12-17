@@ -6,6 +6,8 @@ test("the mobile app is private and has its own install shortcut", async ({ requ
   expect((await request.get("/api/video/channels/1?view=mobile")).status()).toBe(401);
   const manifest = await request.get("/mobile/manifest.webmanifest");
   expect(await manifest.json()).toMatchObject({ start_url: "/mobile", display: "standalone" });
+  await page.goto("/remote");
+  await expect(page).toHaveURL(/\/admin\/login\?next=(?:%2F|\/)remote$/);
   await page.goto("/mobile");
   await expect(page).toHaveURL(/\/admin\/login\?next=(?:%2F|\/)mobile$/);
 });
@@ -32,6 +34,16 @@ test("the iPhone can switch between news, a personal stream, and screen controls
     await expect(page.getByRole("button", { name: "Ski Garceau", exact: true })).toBeVisible();
     await nav.getByRole("button", { name: "Direct" }).click();
     await expect(page.getByRole("button", { name: "Catalogue" })).toBeVisible();
+    await page.getByRole("button", { name: "4 flux", exact: true }).click();
+    await expect(page.getByRole("button", { name: /^Case [1-4] :/ })).toHaveCount(4);
+    await page.getByLabel("Sous-titres").selectOption("off");
+    await expect(page.getByLabel("Sous-titres")).toHaveValue("off");
+    await page.getByRole("button", { name: "1 flux", exact: true }).click();
+    await expect(page.getByRole("button", { name: /^Case [1-4] :/ })).toHaveCount(0);
     expect(await page.locator("main").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.goto("/remote");
+    await expect(page).toHaveURL(/\/mobile\?vue=ecrans$/);
+    await expect(nav.getByRole("button", { name: "Écrans" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("button", { name: "Ski Garceau", exact: true })).toBeVisible();
   }
 });

@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("subtitle-free Board playback", () => {
-  it("does not access browser text tracks and disables HLS caption parsers", () => {
+  it("enables caption parsers and track listeners only for the personal player", () => {
     const player = fs.readFileSync(
       path.join(process.cwd(), "src/components/newsroom/HlsPlayer.tsx"),
       "utf8",
@@ -13,10 +13,11 @@ describe("subtitle-free Board playback", () => {
       "utf8",
     );
 
-    expect(player).not.toMatch(/textTracks|SUBTITLE_TRACKS_UPDATED/);
-    expect(player).toContain("enableWebVTT: false");
-    expect(player).toContain("enableIMSC1: false");
-    expect(player).toContain("enableCEA708Captions: false");
+    expect(player).toMatch(/if \(personal\) \{[\s\S]*?textTracks.addEventListener/);
+    expect(player).toContain("if (personal) hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED");
+    expect(player).toContain("enableWebVTT: personal");
+    expect(player).toContain("enableIMSC1: personal");
+    expect(player).toContain("enableCEA708Captions: personal");
     expect(remote).not.toContain("SOUS-TITRES");
   });
 });
