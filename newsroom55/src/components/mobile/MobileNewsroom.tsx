@@ -11,6 +11,7 @@ import type { MobileSnapshot } from "@/lib/mobile-snapshot";
 import type { NewsStory } from "@/lib/news/aggregator";
 import { captionsEnabled, type CaptionMode } from "@/lib/video/captions";
 import type { PublicChannel } from "@/lib/video/player";
+import { formatNewsTime } from "@/lib/time";
 import styles from "./mobile.module.css";
 
 type View = "live" | "news" | "screens";
@@ -23,6 +24,34 @@ const RECENT_KEY = "livegrid-mobile-channel";
 const CAPTIONS_KEY = "livegrid-mobile-captions";
 const COUNTS = [1, 2, 3, 4] as const;
 type Count = (typeof COUNTS)[number];
+
+const ICONS = {
+  expand: "M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5",
+  close: "M6 6l12 12M18 6 6 18",
+  sound: "M4 9h4l5-4v14l-5-4H4z m12-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14",
+  mute: "M4 9h4l5-4v14l-5-4H4z m12 1l5 5m0-5l-5 5",
+  previous: "m14 5-7 7 7 7",
+  next: "m10 5 7 7-7 7",
+  search: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-2 5 6 6",
+  settings: "M4 7h16M4 12h16M4 17h16 M8 5v4m8 1v4m-6 1v4",
+} as const;
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  return <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+}
+
+function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return <dialog ref={ref} className={styles.sheet} aria-label={label} onCancel={e => { e.preventDefault(); onClose(); }}>
+    <div className={styles.sheetHeader}><h2>{label}</h2>
+      <button type="button" aria-label="Fermer le panneau" onClick={onClose}><Icon name="close" /></button></div>
+    <div className={styles.sheetContent}>{children}</div>
+  </dialog>;
+}
 
 function httpLink(raw: string | null) {
   try {
@@ -84,6 +113,10 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   const [isPlaying, setPlaying] = useState(true);
   const [visibility, setVisibility] = useState(true);
   const [catalog, setCatalog] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [focused, setFocused] = useState<number | null>(null);
+  const backToGrid = useRef<HTMLButtonElement>(null);
+  const focusTrigger = useRef<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [offline, setOffline] = useState(false);
@@ -96,6 +129,25 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   const topics = [...new Set(data.stories.map(s => s.category))];
   const selection = category ? data.stories.filter(s => s.category === category) : data.stories;
   const priority = !category || data.priority?.category === category ? data.priority : null;
+
+  useEffect(() => {
+    if (focused === null) {
+      const slot = focusTrigger.current;
+      if (slot !== null) {
+        mosaic.current?.querySelector<HTMLButtonElement>(`[data-expand="${slot}"]`)?.focus({ preventScroll: true });
+        focusTrigger.current = null;
+      }
+      return;
+    }
+    backToGrid.current?.focus({ preventScroll: true });
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.fullscreenElement && !document.querySelector("dialog[open]")) {
+        setFocused(null);
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [focused]);
 
   useEffect(() => {
     const check = () => {
@@ -171,7 +223,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   function show(next: View) {
     setView(next);
     setArticle(null);
-    if (next !== "live") setAudioSlot(null);
+    if (next !== "live") { setAudioSlot(null); setFocused(null); setSettings(false); setCatalog(false); }
     content.current?.scrollTo(0, 0);
   }
   function resize(next: Count) {
@@ -203,13 +255,29 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
     if (next !== null) void video.play().catch(() => {});
     setAudioSlot(next);
   }
-  function fullScreen() {
-    const video = selectedVideo() as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+  function immersive(slot: number) {
+    focusTrigger.current = slot;
+    setSelected(slot);
+    if (audioSlot !== slot) setAudioSlot(null);
+    setFocused(slot);
+  }
+  function leaveImmersive() {
+    setFocused(null);
+  }
+  function nativeFullScreen() {
+    const video = selectedVideo() as (HTMLVideoElement & {
+      webkitEnterFullscreen?: () => void; webkitSupportsFullscreen?: boolean;
+    }) | null;
     if (!video) return;
     try {
-      if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+      if (video.webkitEnterFullscreen && video.webkitSupportsFullscreen !== false) video.webkitEnterFullscreen();
       else void video.requestFullscreen?.().catch(() => {});
-    } catch { /* Native fullscreen may reject before metadata is loaded. */ }
+    } catch { /* The edge-to-edge player stays visible when native fullscreen is unavailable. */ }
+  }
+  function openCatalog(slot: number) {
+    setSelected(slot);
+    setCatalogError("");
+    setCatalog(true);
   }
   function moveChannel(direction: number) {
     const at = visibleChannels.findIndex(c => c.id === channel?.id);
@@ -217,103 +285,129 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
       : (at + direction + visibleChannels.length) % visibleChannels.length;
     if (visibleChannels[next]) select(visibleChannels[next]);
   }
-  return <main className={styles.shell}>
-    <header className={styles.header}>
+  const immersiveMode = view === "live" && focused !== null;
+  const recent = (data.priority ? [data.priority, ...data.stories.filter(story => story.id !== data.priority?.id)] : data.stories).slice(0, 5);
+  const hasDigest = !immersiveMode && count !== 2 && recent.length > 0;
+  return <main className={styles.shell} data-view={view} data-immersive={immersiveMode}>
+    {!immersiveMode && <header className={styles.header}>
       <LiveGridMark className={styles.mark} />
       <h1><LiveGridWordmark /></h1>
-      <span className={styles.mode}>{offline ? "Dernières données" : "Direct et écrans"}</span>
-    </header>
-    <div className={styles.content} ref={content}>
-      {expired && <p className={styles.message} role="status">Session expirée. <a href="/admin/login?next=/mobile">Se reconnecter</a></p>}
-      {view === "live" && <>
-        <section aria-labelledby="mobile-direct-title" className={styles.panel}>
-          <div className={styles.sectionHeading}>
-            <span className={styles.kicker}><i /> Sur cet appareil</span>
-            <div className={styles.count} role="group" aria-label="Nombre de flux">
-              {COUNTS.map(n => <button key={n} type="button" aria-pressed={count === n}
-                aria-label={n === 1 ? "1 flux" : `${n} flux`} disabled={busy} onClick={() => resize(n)}>{n}</button>)}
-            </div>
+      {offline && <span className={styles.mode} role="status">Hors ligne</span>}
+    </header>}
+    <div className={styles.content} ref={content} data-live={view === "live"}>
+      {expired && <p className={styles.message} role="status">Session expirée. <a href={view === "screens" ? "/admin/login?next=/remote" : "/admin/login?next=/mobile"}>Se reconnecter</a></p>}
+      {view === "live" && <section aria-labelledby="mobile-direct-title" className={styles.direct} data-digest={hasDigest}>
+        {!immersiveMode && <div className={styles.directBar}>
+          <h2 id="mobile-direct-title"><i />Direct</h2>
+          <div className={styles.count} role="group" aria-label="Nombre de flux">
+            {COUNTS.map(n => <button key={n} type="button" aria-pressed={count === n}
+              aria-label={n === 1 ? "1 flux" : `${n} flux`} disabled={busy} onClick={() => resize(n)}>{n}</button>)}
           </div>
-          <h2 id="mobile-direct-title">{count === 1 ? channel?.name || "Direct" : "Mosaïque en direct"}</h2>
-          <div className={styles.mosaic} data-count={count} ref={mosaic}>
-            {slots.slice(0, count).map((item, i) => <div className={styles.tile} key={i} data-selected={selected === i}>
-              {count > 1 && <button type="button" aria-pressed={selected === i} disabled={busy}
+        </div>}
+        {immersiveMode && <div className={styles.focusBar}>
+          <button ref={backToGrid} type="button" onClick={leaveImmersive} aria-label="Quitter le plein écran"><Icon name="close" /></button>
+          <h2 id="mobile-direct-title">{channel?.name || "Direct"}</h2>
+          <button type="button" aria-label="Plein écran natif" title="Plein écran natif"
+            disabled={!channel || !isPlaying || expired} onClick={nativeFullScreen}><Icon name="expand" /></button>
+        </div>}
+        <div className={styles.mosaic} data-count={count} data-focus={immersiveMode} ref={mosaic}>
+          {slots.slice(0, count).map((item, i) => <div className={styles.tile} key={i}
+            hidden={immersiveMode && focused !== i} data-selected={selected === i}>
+            <PersonalPlayer key={item?.id ?? "empty"} channel={item}
+              running={isPlaying && visibility && !expired && (!immersiveMode || focused === i)}
+              slot={i} muted={audioSlot !== i} captions={captionsEnabled(captionMode, audioSlot !== i)} />
+            {!immersiveMode && <div className={styles.tileBar}>
+              <button type="button" aria-pressed={selected === i} disabled={busy}
                 aria-label={`Case ${i + 1} : ${item?.name || "Choisir une chaîne"}`}
-                onClick={() => { setSelected(i); if (!item) { setCatalogError(""); setCatalog(true); } }}>
-                <b>{i + 1}</b><span>{item?.name || "Choisir une chaîne"}</span>
+                onClick={() => item ? setSelected(i) : openCatalog(i)}>
+                {count > 1 && <b>{i + 1}</b>}<span>{item?.name || "Choisir une chaîne"}</span>
                 {audioSlot === i && <small aria-label="Son actif">♪</small>}
-              </button>}
-              <PersonalPlayer key={item?.id ?? "empty"} channel={item} running={isPlaying && visibility && !expired}
-                slot={i} muted={audioSlot !== i} captions={captionsEnabled(captionMode, audioSlot !== i)} />
-            </div>)}
-          </div>
-          <div className={styles.playTools} aria-label="Commandes de lecture">
-            <button type="button" disabled={!slots.slice(0, count).some(Boolean)} onClick={() => {
-              if (isPlaying) setAudioSlot(null);
-              setPlaying(p => !p);
-            }}>{isPlaying ? "Arrêter" : "Lire"}</button>
-            <button type="button" disabled={!isPlaying || !channel || expired}
-              aria-pressed={audioSlot === selected} onClick={toggleSound}>
-              {audioSlot === selected ? "Couper le son" : "Activer le son"}</button>
-            <button type="button" disabled={!isPlaying || !channel || expired} onClick={fullScreen}>Plein écran</button>
-          </div>
-          <div className={styles.options}>
-            <label>Sous-titres<select value={captionMode} onChange={e => {
-              const next = e.target.value as CaptionMode;
-              setCaptionMode(next);
-              try { localStorage.setItem(CAPTIONS_KEY, next); } catch {}
-            }}>
-              <option value="auto">Auto sans son</option><option value="on">Activés</option><option value="off">Désactivés</option>
-            </select></label>
-            <button className={styles.lightButton} type="button" disabled={busy}
-              onClick={() => { setCatalogError(""); setCatalog(!catalog); }} aria-expanded={catalog}>Catalogue</button>
-          </div>
-          {visibleChannels.length > 0 && <div className={styles.zap}>
-            <button type="button" disabled={busy} onClick={() => moveChannel(-1)} aria-label="Chaîne précédente">‹</button>
-            <label>
-              <span className={styles.sr}>Chaîne configurée</span>
-              <select disabled={busy} value={visibleChannels.some(c => c.id === channel?.id) ? channel?.id : ""} onChange={e => {
-                const next = visibleChannels.find(c => c.id === Number(e.target.value));
-                if (next) select(next);
-              }}>
-                <option value="" disabled>Chaînes configurées</option>
-                {visibleChannels.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </label>
-            <button type="button" disabled={busy} onClick={() => moveChannel(1)} aria-label="Chaîne suivante">›</button>
-          </div>}
-          {catalog && <div className={styles.catalog}>
-            <CatalogPicker slot={selected} disabled={busy || expired} error={catalogError} onClose={() => setCatalog(false)}
-              onSelect={choice => void selectCatalog(choice)} />
-            {busy && <p role="status">Vérification du flux…</p>}
-          </div>}
-        </section>
-        {priority && <aside className={styles.feature}>
-          <span className={styles.kicker}>À la une</span>
-          <button type="button" onClick={() => { show("news"); setArticle(priority); }}>{priority.title}</button>
-          <span>{priority.source}</span>
+              </button>
+              <button type="button" aria-label={`Plein écran : ${item?.name || `flux ${i + 1}`}`}
+                data-expand={i} disabled={!item || expired} onClick={() => immersive(i)}><Icon name="expand" /></button>
+            </div>}
+          </div>)}
+        </div>
+        {hasDigest && <aside className={styles.digest} aria-label="Actualités récentes">
+          <div><h3>À suivre</h3><button type="button" onClick={() => show("news")}>Tout voir <Icon name="next" /></button></div>
+          <ol>{recent.map((story, i) => <li key={story.id}>
+            <button type="button" onClick={() => { show("news"); setArticle(story); }}>
+              <span className={i === 0 && story.priority !== "NORMAL" ? styles.digestPriority : undefined}>
+                {i === 0 && story.priority !== "NORMAL" ? "À la une" : formatNewsTime(story.published_at, data.timezone)}
+              </span>
+              <strong>{story.title}</strong>
+            </button>
+          </li>)}</ol>
         </aside>}
-      </>}
+        <div className={styles.dock} aria-label="Commandes du flux sélectionné">
+          <button type="button" disabled={busy || !visibleChannels.length} onClick={() => moveChannel(-1)} aria-label="Chaîne précédente"><Icon name="previous" /></button>
+          <button type="button" className={styles.channelButton} disabled={busy || expired}
+            onClick={() => openCatalog(selected)} aria-label="Catalogue" aria-expanded={catalog}>
+            <Icon name="search" /><span>{count > 1 && !immersiveMode ? `Chaîne ${selected + 1}` : "Chaînes"}</span>
+          </button>
+          <button type="button" disabled={busy || !visibleChannels.length} onClick={() => moveChannel(1)} aria-label="Chaîne suivante"><Icon name="next" /></button>
+          <button type="button" disabled={!isPlaying || !channel || expired} aria-pressed={audioSlot === selected}
+            aria-label={audioSlot === selected ? "Couper le son" : "Activer le son"} onClick={toggleSound}>
+            <Icon name={audioSlot === selected ? "sound" : "mute"} />
+          </button>
+          <button type="button" aria-label="Réglages de lecture" aria-expanded={settings} onClick={() => setSettings(true)}><Icon name="settings" /></button>
+        </div>
+        {catalog && <Sheet label={count === 1 ? "Choisir une chaîne" : `Choisir une chaîne · case ${selected + 1}`} onClose={() => setCatalog(false)}>
+          {visibleChannels.length > 0 && <label className={styles.field}>Chaînes configurées
+            <select disabled={busy} value={visibleChannels.some(c => c.id === channel?.id) ? channel?.id : ""} onChange={e => {
+              const next = visibleChannels.find(c => c.id === Number(e.target.value));
+              if (next) select(next);
+            }}>
+              <option value="" disabled>Choisir…</option>
+              {visibleChannels.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>}
+          <CatalogPicker slot={selected} disabled={busy || expired} error={catalogError} onClose={() => setCatalog(false)}
+            onSelect={choice => void selectCatalog(choice)} hideClose />
+          {busy && <p role="status">Vérification du flux…</p>}
+        </Sheet>}
+        {settings && <Sheet label="Réglages de lecture" onClose={() => setSettings(false)}>
+          <label className={styles.field}>Sous-titres<select value={captionMode} onChange={e => {
+            const next = e.target.value as CaptionMode;
+            setCaptionMode(next);
+            try { localStorage.setItem(CAPTIONS_KEY, next); } catch {}
+          }}>
+            <option value="auto">Auto sans son</option><option value="on">Activés</option><option value="off">Désactivés</option>
+          </select></label>
+          <p className={styles.note}>Les sous-titres dépendent du diffuseur.</p>
+          <button className={styles.secondary} type="button" disabled={!slots.slice(0, count).some(Boolean)} onClick={() => {
+            if (isPlaying) setAudioSlot(null);
+            setPlaying(p => !p);
+            setSettings(false);
+          }}>{isPlaying ? "Arrêter la lecture" : "Reprendre la lecture"}</button>
+        </Sheet>}
+      </section>}
       {view === "news" && <section className={styles.news} aria-labelledby="mobile-news-title">
-        <h2 id="mobile-news-title">Actualités</h2>
-        <div className={styles.filters} aria-label="Filtrer les actualités">
-          {["", ...topics].map(t => <button key={t} type="button" aria-pressed={category === t} onClick={() => setCategory(t)}>{t || "Tout"}</button>)}
+        <div className={styles.newsHeader}><h2 id="mobile-news-title">Actualités</h2>
+          <label className={styles.newsFilter}><span className={styles.sr}>Filtrer les actualités</span>
+            <select value={category} onChange={e => setCategory(e.target.value)}>
+              {["", ...topics].map(t => <option key={t} value={t}>{t || "Toutes les rubriques"}</option>)}
+            </select>
+          </label>
         </div>
         <EditorialTimeline stories={selection} priority={priority} timezone={data.timezone} now={data.now}
-          onOpen={setArticle} empty="Aucune nouvelle dans cette catégorie." />
+          onOpen={setArticle} empty="Aucune nouvelle dans cette catégorie." showSources />
         {article && <Article article={article} onClose={() => setArticle(null)} />}
       </section>}
-      {view === "screens" && <section aria-labelledby="mobile-screens-title">
-        <div className={styles.sectionIntro}><h2 id="mobile-screens-title">Écrans de la maison</h2>
-          <p>Les commandes de cet onglet agissent sur le Board et la télé. Ton direct iPhone reste indépendant.</p></div>
+      {view === "screens" && <section aria-labelledby="mobile-screens-title" className={styles.screens}>
+        <div className={styles.sectionIntro}><h2 id="mobile-screens-title">Écrans</h2><p>Board et télé du chalet</p></div>
+        <div className={styles.screenLinks} role="navigation" aria-label="Accès rapide aux commandes des écrans">
+          <a href="#remote-views">Affichage</a><a href="#remote-live">Son</a><a href="#remote-sources">Sources</a>
+          <a href="#remote-news">Nouvelles</a><a href="#remote-settings">Réglages</a>
+        </div>
         {!expired && <RemoteControl inline csrf={csrf} initialState={data.initialState} channels={data.channels}
           initialHealth={data.initialHealth} stories={data.stories.slice(0, 20)} onUnauthorized={expire} footer={<><Link href="/">Voir le tableau</Link><Link href="/admin">Administration</Link></>} />}
       </section>}
     </div>
-    <nav className={styles.nav} aria-label="Navigation LiveGrid">
+    {!immersiveMode && <nav className={styles.nav} aria-label="Navigation LiveGrid">
       {VIEWS.map(([id, title, path]) => <button type="button" key={id} aria-current={view === id ? "page" : undefined} onClick={() => show(id)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>{title}
       </button>)}
-    </nav>
+    </nav>}
   </main>;
 }

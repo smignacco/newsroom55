@@ -9,8 +9,8 @@ type Headline = {
   priority: "NORMAL" | "IMPORTANT" | "BREAKING";
 };
 
-export function EditorialTimeline<T extends Headline>({stories, priority, timezone, onOpen, empty, now}: {
-  stories: T[]; priority?: T | null; timezone: string; onOpen?: (story: T) => void; empty: string; now: number;
+export function EditorialTimeline<T extends Headline>({stories, priority, timezone, onOpen, empty, now, showSources = false}: {
+  stories: T[]; priority?: T | null; timezone: string; onOpen?: (story: T) => void; empty: string; now: number; showSources?: boolean;
 }) {
   const priorityStory = priority && priority.priority !== "NORMAL"
     && canPinPublishedStory(priority.published_at, now) ? priority : null;
@@ -22,7 +22,8 @@ export function EditorialTimeline<T extends Headline>({stories, priority, timezo
     const content = <>
       {dated ? <time dateTime={story.published_at!}>{formatNewsTime(story.published_at, timezone)}</time> :
         <span className="lg-time-unknown" aria-hidden="true">—</span>}
-      <span className="lg-story-title">{story.title}</span>
+      {showSources ? <span className="lg-story-copy"><span className="lg-story-title">{story.title}</span>
+        <small>{story.source}</small></span> : <span className="lg-story-title">{story.title}</span>}
     </>;
     return <li key={story.id} className={`lg-story${isNewest ? " is-newest" : ""}`}>
       {onOpen ? <button type="button" onClick={() => onOpen(story)}>{content}</button> :

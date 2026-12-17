@@ -148,6 +148,8 @@ Après la mise à jour vers ha.44, ouvrir Paramètres → Applications → NEWSR
 
 ### LiveGrid sur iPhone
 
+Sur une tuile, touche l’icône d’agrandissement pour regarder ce flux seul. Le bouton Fermer rétablit la mosaïque; les autres flux ne chargent pas en mode immersif. L’icône d’agrandissement dans ce mode ouvre le plein écran système lorsque le navigateur l’autorise. Les sous-titres et l’arrêt de lecture se trouvent dans Réglages de lecture.
+
 Sur le réseau privé ou via Tailscale, ouvre `/mobile` à partir de la même adresse que le Board, puis connecte-toi avec le compte LiveGrid. Le raccourci `/remote` ouvre la même interface sur l’onglet Écrans. Dans Safari, utilise Partager → Sur l’écran d’accueil pour ouvrir directement cette vue.
 
 - **Direct** : jusqu’à quatre chaînes avec une seule piste audio, propres à cet appareil. Les sous-titres sont automatiques sans son, forcés ou désactivés lorsqu’une piste est fournie par le diffuseur. La recherche vérifie les chaînes du catalogue sans les activer sur le Board. La vidéo se lit depuis le diffuseur, sans relais sur le Pi, et s’arrête en quittant l’onglet Direct ou en passant l’app en arrière-plan.

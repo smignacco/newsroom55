@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.50
+
+- Optimise la vue mobile en portrait et en paysage et intègre les commandes de lecture dans une seule barre.
+- Ajoute un mode immersif pour chaque flux, avec plein écran natif lorsque le navigateur le permet.
+- Clarifie le fil d’actualités et ajoute des accès rapides aux commandes des écrans.
+
 ## 1.0.0-ha.49
 
 - Ajoute une mosaïque de un à quatre flux directs sur iPhone, avec une seule chaîne audible à la fois.

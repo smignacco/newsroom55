@@ -10,8 +10,9 @@ export type CatalogChoice = {
   direct: "ready" | "unverified" | "unsupported";
 };
 
-export function CatalogPicker({ slot, disabled, onSelect, onClose, error, apiBase = "" }: {
+export function CatalogPicker({ slot, disabled, onSelect, onClose, error, apiBase = "", hideClose = false }: {
   slot: number;
+  hideClose?: boolean;
   apiBase?: string;
   disabled: boolean;
   error: string;
@@ -54,7 +55,7 @@ export function CatalogPicker({ slot, disabled, onSelect, onClose, error, apiBas
           onChange={event => { setResult(null); setFailed(null); setQuery(event.target.value); }}
           placeholder="Nom, groupe ou pays" />
       </label>
-      <button type="button" onClick={onClose}>Fermer</button>
+      {!hideClose && <button type="button" onClick={onClose}>Fermer</button>}
       {error && <p className="remote-catalog-error" role="alert">{error}</p>}
       {failed === query ? <p role="status">Impossible de charger le catalogue.</p>
         : result?.query !== query ? <p role="status">Recherche…</p>
