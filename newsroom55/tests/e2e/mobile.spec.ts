@@ -76,7 +76,11 @@ test("mobile saves a channel by country and keeps one audible selection across s
   });
   await page.route("**/api/mobile", async route => {
     if (route.request().method() !== "POST") return route.continue();
-    const item = fixtures.find(c => c.id === route.request().postDataJSON().id);
+    const request = route.request().postDataJSON();
+    if (request.intent === "inspect-captions") {
+      return route.fulfill({ json: { status: "compatible", language: "fr", anchored: true } });
+    }
+    const item = fixtures.find(c => c.id === request.id);
     if (!item) return route.continue();
     await route.fulfill({ json: { channel: { id: item.id, name: item.name, adapter: "hls", directAvailable: true, configured: true } } });
   });
@@ -95,7 +99,19 @@ test("mobile saves a channel by country and keeps one audible selection across s
   const nav = page.getByRole("navigation", { name: "Navigation LiveGrid" });
   await nav.getByRole("button", { name: "Chaînes", exact: true }).click();
   await page.getByLabel("Pays", { exact: true }).selectOption("CA");
-  await page.getByRole("button", { name: "Ajouter Test Canada à Direct" }).click();
+  await page.getByRole("button", { name: "Aperçu de Test Canada" }).click();
+  const preview = page.getByRole("dialog", { name: "Aperçu · Test Canada" });
+  await preview.getByRole("button", { name: "Vérifier pour le résumé IA" }).click();
+  await expect(preview.getByText("Sous-titres séparés lisibles", { exact: true })).toBeVisible();
+  await expect(preview.locator("video")).toHaveCount(0);
+  await preview.getByRole("button", { name: "Lancer l’aperçu vidéo" }).click();
+  await expect(preview.getByLabel("Flux vidéo Test Canada")).toHaveJSProperty("muted", true);
+  await preview.getByRole("button", { name: "Fermer le panneau" }).click();
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ajouter Test Canada à Direct" })).toBeVisible();
+  await page.getByRole("button", { name: "Aperçu de Test Canada" }).click();
+  await preview.getByRole("button", { name: "Lancer l’aperçu vidéo" }).click();
+  await preview.getByRole("button", { name: "Ajouter à Direct" }).click();
   await expect(page.getByRole("button", { name: "Retirer Test Canada de Direct" })).toBeVisible();
   await page.getByLabel("Pays", { exact: true }).selectOption("FR");
   await page.getByLabel("Recherche", { exact: true }).fill("France");
@@ -127,7 +143,11 @@ test("mobile saves a channel by country and keeps one audible selection across s
   await page.getByRole("button", { name: "Ma sélection" }).click();
   await expect(page.getByRole("button", { name: "Retirer Test France de Direct" })).toBeVisible();
   await page.getByRole("button", { name: "Retirer Test France de Direct" }).click();
+  await expect(page.getByRole("button", { name: "Retirer Test France de Direct" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Catalogue", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ajouter Test France à Direct" })).toBeVisible();
   await nav.getByRole("button", { name: "Direct" }).click();
+  await expect(page.getByLabel("Flux vidéo Test France")).toHaveCount(0);
   await page.getByRole("button", { name: "Catalogue" }).click();
   await expect(page.getByRole("button", { name: "Test France", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Test Canada", exact: true })).toBeVisible();

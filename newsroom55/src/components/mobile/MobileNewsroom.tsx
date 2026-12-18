@@ -86,6 +86,119 @@ function PersonalPlayer({ channel, running, muted, captions, slot }: {
   </div>;
 }
 
+type PreviewChoice = { id: number; name: string };
+type CaptionCheck = { status: "compatible" | "embedded" | "not-declared" | "not-live" | "unverified"; language?: string | null; anchored?: boolean };
+const CAPTION_CHECK_LABELS: Record<CaptionCheck["status"], string> = {
+  compatible: "Sous-titres séparés lisibles",
+  embedded: "Sous-titres intégrés à la vidéo",
+  "not-declared": "Aucune piste texte séparée annoncée",
+  "not-live": "Sous-titres à la demande, pas en direct",
+  unverified: "Compatibilité non confirmée",
+};
+function ChannelPreview({ item, csrf, onClose, onAdd, onExpire, captionCheck, onCaptionCheck }: {
+  item: PreviewChoice; csrf: string; onClose: () => void;
+  onAdd?: (channel: PublicChannel) => void; onExpire: () => void;
+  captionCheck: CaptionCheck | null; onCaptionCheck: (id: number, value: CaptionCheck) => void;
+}) {
+  const [state, setState] = useState<{ channel?: PublicChannel; error?: string }>({});
+  const [videoRequested, setVideoRequested] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const captionsRequest = useRef<AbortController | null>(null);
+  const [running, setRunning] = useState(true);
+  const [audio, setAudio] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!videoRequested) return;
+    const controller = new AbortController();
+    void verifyMobileChannel(item.id, csrf, controller.signal, onExpire).then(channel => {
+      if (!controller.signal.aborted) setState({ channel });
+    }).catch(e => {
+      if (!controller.signal.aborted) setState({ error: e instanceof Error ? e.message : "Aperçu indisponible." });
+    });
+    return () => controller.abort();
+  }, [item.id, csrf, onExpire, videoRequested]);
+
+  useEffect(() => () => captionsRequest.current?.abort(), []);
+
+  async function checkCaptions() {
+    if (captionsRequest.current) return;
+    const controller = new AbortController();
+    captionsRequest.current = controller;
+    setChecking(true);
+    try {
+      const response = await fetch("/api/mobile", {
+        method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf },
+        body: JSON.stringify({ id: item.id, intent: "inspect-captions" }), signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (response.status === 401) onExpire();
+      if (!response.ok) throw Error();
+      const result = await response.json() as CaptionCheck;
+      if (controller.signal.aborted) return;
+      onCaptionCheck(item.id, Object.hasOwn(CAPTION_CHECK_LABELS, result.status) ? result : { status: "unverified" });
+    } catch { if (!controller.signal.aborted) onCaptionCheck(item.id, { status: "unverified" }); }
+    finally { captionsRequest.current = null; if (!controller.signal.aborted) setChecking(false); }
+  }
+
+  useEffect(() => {
+    if (!state.channel || !running) return;
+    const timer = window.setTimeout(() => { setAudio(false); setRunning(false); }, 60_000);
+    const stop = () => { if (document.hidden) { setAudio(false); setRunning(false); } };
+    document.addEventListener("visibilitychange", stop);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange",stop); };
+  }, [state.channel, running]);
+
+  function toggleAudio() {
+    const video = ref.current?.querySelector("video");
+    if (video) {
+      video.muted = audio;
+      if (!audio && video.paused && video.readyState > 0) void video.play().catch(() => {});
+    }
+    setAudio(!audio);
+  }
+
+  return <Sheet label={`Aperçu · ${item.name}`} onClose={onClose}>
+    {!videoRequested ? <button className={styles.secondary} type="button" onClick={() => setVideoRequested(true)}>Lancer l’aperçu vidéo</button>
+      : state.error ? <p role="alert">{state.error}</p> : !state.channel ? <p role="status">Vérification du flux…</p> : <>
+      <div className={styles.previewFrame} ref={ref}>
+        <PersonalPlayer channel={state.channel} running={running} muted={!audio} captions={false} slot={0} />
+      </div>
+      <div className={styles.previewActions}>
+        {running ? <button className={styles.secondary} type="button" onClick={toggleAudio}
+          aria-pressed={audio}>{audio ? "Couper le son de l’aperçu" : "Activer le son de l’aperçu"}</button>
+          : <button className={styles.secondary} type="button" onClick={() => setRunning(true)}>Relancer l’aperçu</button>}
+        {onAdd && <button className={styles.primary} type="button" onClick={() => onAdd(state.channel!)}>Ajouter à Direct</button>}
+      </div>
+      <p className={styles.note}>L’aperçu ne change pas ta sélection ni tes écrans.</p>
+    </>}
+    <section className={styles.captionCheck} aria-label="Compatibilité avec le résumé IA">
+      <button className={styles.secondary} type="button" disabled={checking} onClick={() => void checkCaptions()}>
+        {checking ? "Vérification des sous-titres…" : "Vérifier pour le résumé IA"}
+      </button>
+      {captionCheck && !checking && <div role="status">
+        <strong>{CAPTION_CHECK_LABELS[captionCheck.status]}</strong>
+        {captionCheck.status === "compatible" && <p className={styles.note}>
+          {captionCheck.language ? `Langue : ${captionCheck.language}. ` : ""}
+          {captionCheck.anchored ? "Échantillon horodaté." : "Horodatage à confirmer."} Couverture de 24 h non vérifiée.
+        </p>}
+        {captionCheck.status === "embedded" && <p className={styles.note}>Non admissible au pilote sans vidéo.</p>}
+      </div>}
+    </section>
+  </Sheet>;
+}
+
+async function verifyMobileChannel(id: number, csrf: string, signal?: AbortSignal, onExpire?: () => void) {
+  const res = await fetch("/api/mobile", {
+    method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf },
+    body: JSON.stringify({ id }), signal,
+  });
+  if (res.status === 401 && !signal?.aborted) onExpire?.();
+  const response = await res.json() as { channel?: PublicChannel; error?: string };
+  if (!res.ok || !response.channel) throw Error(response.error || "Cette chaîne n’est pas disponible en direct.");
+  return response.channel;
+}
+
 function Article({ article, onClose }: { article: NewsStory; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -121,6 +234,11 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   const [isPlaying, setPlaying] = useState(true);
   const [visibility, setVisibility] = useState(true);
   const [catalog, setCatalog] = useState(false);
+  const [preview, setPreview] = useState<PreviewChoice | null>(null);
+  const [captionChecks, setCaptionChecks] = useState<Record<number,CaptionCheck>>({});
+  const recordCaptionCheck = useCallback((id: number, result: CaptionCheck) => {
+    setCaptionChecks(current => ({ ...current, [id]: result }));
+  }, []);
   const [settings, setSettings] = useState(false);
   const [focused, setFocused] = useState<number | null>(null);
   const backToGrid = useRef<HTMLButtonElement>(null);
@@ -132,6 +250,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   const content = useRef<HTMLDivElement>(null);
   const mosaic = useRef<HTMLDivElement>(null);
   const manualSelection = useRef(false);
+  const lastRefresh = useRef(initial.now);
   const expire = useCallback(() => setExpired(true), []);
   const visibleChannels = favorites ?? data.channels.filter(c => c.directAvailable);
   const topics = [...new Set(data.stories.map(s => s.category))];
@@ -167,21 +286,28 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   }, []);
 
   useEffect(() => {
+    // Channel search and the screen remote own their requests. Do not refresh
+    // the bundled snapshot from those tabs or queue duplicate refreshes.
+    if (view !== "live" && view !== "news") return;
     const request = new AbortController();
+    let inFlight = false;
     const refresh = async () => {
-      if (document.hidden) return;
+      if (document.hidden || inFlight || Date.now() - lastRefresh.current < 55_000) return;
+      inFlight = true;
       try {
         const response = await fetch("/api/mobile", { cache: "no-store", signal: request.signal });
         if (response.status === 401) { if (!request.signal.aborted) expire(); return; }
         if (!response.ok) throw Error();
         const latest: MobileSnapshot = await response.json();
-        if (!request.signal.aborted) { setData(latest); setOffline(false); }
+        if (!request.signal.aborted) { lastRefresh.current = Date.now(); setData(latest); setOffline(false); }
       } catch { if (!request.signal.aborted) setOffline(true); }
+      finally { inFlight = false; }
     };
+    void refresh();
     const timer = setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(timer); request.abort(); document.removeEventListener("visibilitychange", refresh); };
-  }, [expire]);
+  }, [view, expire]);
 
   useEffect(() => {
     let saved: string | null = null;
@@ -239,22 +365,28 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
     }
     setPending(id); setCatalogError("");
     try {
-      const res = await fetch("/api/mobile", {
-        method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf },
-        body: JSON.stringify({ id }),
-      });
-      const response = await res.json();
-      if (res.status === 401) expire();
-      if (!res.ok || !response.channel) throw Error(response.error || "La chaîne n’a pas pu être ajoutée.");
-      saveFavorites([...visibleChannels, response.channel]);
+      const ready = await verifyMobileChannel(id, csrf, undefined, expire);
+      saveFavorites([...visibleChannels, ready]);
     } catch (e) { setCatalogError(e instanceof Error ? e.message : "La chaîne n’a pas pu être ajoutée."); }
     finally { setPending(null); }
   }
   function removeFavorite(id: number) {
     setCatalogError("");
-    saveFavorites(visibleChannels.filter(c => c.id !== id));
+    const remaining = visibleChannels.filter(c => c.id !== id);
+    saveFavorites(remaining);
+    setSlots(current => {
+      const next = current.map(slot => slot?.id === id ? null : slot);
+      for (let i = 0; i < count; i++) {
+        if (current[i]?.id === id) next[i] = remaining.find(c => !next.some(slot => slot?.id === c.id)) ?? null;
+      }
+      return next;
+    });
+    try {
+      if (localStorage.getItem(RECENT_KEY) === String(id)) localStorage.removeItem(RECENT_KEY);
+    } catch {}
   }
   function show(next: View) {
+    setPreview(null);
     setView(next);
     setArticle(null);
     if (next !== "live") { setFocused(null); setSettings(false); setCatalog(false); }
@@ -419,8 +551,17 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
           }}>{isPlaying ? "Arrêter la lecture" : "Reprendre la lecture"}</button>
         </Sheet>}
       </section>}
-      {view === "channels" && !expired && <ChannelLibrary saved={visibleChannels} configured={data.channels.filter(c => c.directAvailable)} pending={pending} error={catalogError}
-        onAdd={id => void addFavorite(id)} onRemove={removeFavorite} onExpire={expire} />}
+      {view === "channels" && !expired && <ChannelLibrary saved={visibleChannels} pending={pending} error={catalogError}
+        captionLabels={Object.fromEntries(Object.entries(captionChecks).map(([id, result]) => [id, CAPTION_CHECK_LABELS[result.status]]))}
+        onAdd={id => void addFavorite(id)} onRemove={removeFavorite}
+        onPreview={(id,name) => setPreview({ id,name })} onExpire={expire} />}
+      {view === "channels" && !expired && preview && <ChannelPreview item={preview} csrf={csrf}
+        onClose={() => setPreview(null)} onExpire={expire}
+        captionCheck={captionChecks[preview.id] ?? null} onCaptionCheck={recordCaptionCheck}
+        onAdd={visibleChannels.some(c => c.id === preview.id) ? undefined : ready => {
+          saveFavorites([...visibleChannels, ready]);
+          setPreview(null);
+        }} />}
       {view === "news" && <section className={styles.news} aria-labelledby="mobile-news-title">
         <div className={styles.newsHeader}><h2 id="mobile-news-title">Actualités</h2>
           <label className={styles.newsFilter}><span className={styles.sr}>Filtrer les actualités</span>

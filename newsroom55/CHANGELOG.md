@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 1.0.0-ha.52
+
+- Vérifie à la demande les pistes WebVTT séparées des chaînes, sans lancer la vidéo ni appeler l’IA.
+
+- Ajoute un aperçu HLS mobile avant de choisir une chaîne, sans modifier Direct ni les écrans partagés.
+- Retire immédiatement les chaînes désélectionnées de Direct et n’épingle plus les sources retirées en tête du catalogue.
+
 ## 1.0.0-ha.51
 
 - Agrandit la mosaïque mobile : séparateurs fins, commandes superposées et disposition adaptée à l’orientation, sans recadrer les nouvelles.

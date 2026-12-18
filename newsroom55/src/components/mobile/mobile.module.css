@@ -286,3 +286,16 @@
 @media (orientation: portrait) {
   .shell[data-multi="true"] .nav { grid-row: 3; }
 }
+
+.libraryHeader {
+  position: sticky; top: 0; z-index: 2; background: #0b121e;
+  padding-block: .12rem .28rem; margin-block-end: .16rem;
+}
+.libraryHeader .libraryFilters { margin-block-end: 0; }
+.libraryActions { display: flex; align-items: center; gap: .28rem; flex: none; }
+.libraryActions button { padding-inline: .45rem; font-size: .8rem; }
+.previewFrame { aspect-ratio: 16/9; background: #080d17; }
+.previewFrame .player { height: 100%; width: 100%; }
+.previewActions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+.captionCheck { display: grid; justify-items: start; gap: .45rem; margin-top: .7rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+.captionCheck strong { font-size: .95rem; }

@@ -12,9 +12,9 @@ type Result = { countries?: string[]; more: boolean; channels: Option[] };
 const names = new Intl.DisplayNames("fr-CA", { type: "region", fallback: "none" });
 const countryName = (country: string) => country === "unknown" ? "Pays non indiqué" : names.of(country) ?? country;
 
-export function ChannelLibrary({ saved, configured, pending, error, onAdd, onRemove, onExpire }: {
-  saved: PublicChannel[]; configured: PublicChannel[]; pending: number | null; error: string;
-  onAdd: (id: number) => void; onRemove: (id: number) => void; onExpire: () => void;
+export function ChannelLibrary({ saved, pending, error, captionLabels, onAdd, onRemove, onPreview, onExpire }: {
+  saved: PublicChannel[]; pending: number | null; error: string; captionLabels: Record<number,string>;
+  onAdd: (id: number) => void; onRemove: (id: number) => void; onPreview: (id: number, name: string) => void; onExpire: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("");
@@ -46,9 +46,6 @@ export function ChannelLibrary({ saved, configured, pending, error, onAdd, onRem
 
   function reset() { setResult(null); setFailed(false); }
   const selected = new Set(saved.map(c => c.id));
-  const configuredMatches = country ? [] : configured.filter(c =>
-    c.name.toLocaleLowerCase("fr-CA").includes(query.trim().toLocaleLowerCase("fr-CA"))
-    && !result?.channels.some(item => item.id === c.id));
   const grouped = !country && !query.trim();
   const countries = [...(directory ?? [])].sort((a, b) => {
     if (a === b) return 0;
@@ -57,7 +54,8 @@ export function ChannelLibrary({ saved, configured, pending, error, onAdd, onRem
     return countryName(a).localeCompare(countryName(b), "fr-CA");
   });
   return <section className={styles.channels} aria-labelledby="mobile-channel-title">
-    <div className={styles.sectionIntro}><h2 id="mobile-channel-title">Chaînes</h2><span className={styles.kicker}>{saved.length} dans Direct</span></div>
+    <div className={styles.libraryHeader}>
+    <div className={styles.sectionIntro}><h2 id="mobile-channel-title">Chaînes</h2><span className={styles.kicker} aria-live="polite">{saved.length} dans Direct</span></div>
     <div className={styles.libraryTabs} role="group" aria-label="Liste de chaînes">
       <button type="button" aria-pressed={!onlySaved} onClick={() => { if (onlySaved) reset(); setOnlySaved(false); }}>Catalogue</button>
       <button type="button" aria-pressed={onlySaved} onClick={() => setOnlySaved(true)}>Ma sélection</button>
@@ -74,30 +72,23 @@ export function ChannelLibrary({ saved, configured, pending, error, onAdd, onRem
         </select>
       </label>
     </div>}
+    </div>
     {error && <p role="alert" className={styles.message}>{error}</p>}
     {pending !== null && <p role="status" className={styles.note}>Vérification du flux…</p>}
     {onlySaved ? <>
       <p className={styles.note}>Ces chaînes apparaissent dans Direct sur cet appareil.</p>
       {!saved.length && <p role="status">Ta sélection est vide.</p>}
       <ul className={styles.channelList}>{saved.map(item => <li key={item.id}>
-        <strong>{item.name}</strong>
-        <button type="button" disabled={pending !== null} onClick={() => onRemove(item.id)} aria-label={`Retirer ${item.name} de Direct`}>Retirer</button>
+        <div><strong>{item.name}</strong>{captionLabels[item.id] && <small>{captionLabels[item.id]}</small>}</div>
+        <div className={styles.libraryActions}>
+          <button type="button" disabled={pending !== null} onClick={() => onPreview(item.id,item.name)} aria-label={`Aperçu de ${item.name}`}>Aperçu</button>
+          <button type="button" disabled={pending !== null} onClick={() => onRemove(item.id)} aria-label={`Retirer ${item.name} de Direct`}>Retirer</button>
+        </div>
       </li>)}</ul>
     </> : <>
       {loading && <p role="status">Chargement des chaînes…</p>}
       {failed && <p role="status">Catalogue inaccessible. <button type="button" onClick={() => { reset(); setRetry(n => n + 1); }}>Réessayer</button></p>}
-      {result && !result.channels.length && !configuredMatches.length && <p role="status">Aucune chaîne trouvée.</p>}
-      {result && configuredMatches.length > 0 && <section aria-label="Sources configurées">
-        <h3 className={styles.countryHeading}>Sources configurées</h3>
-        <ul className={styles.channelList}>{configuredMatches.map(item => {
-          const added = selected.has(item.id);
-          return <li key={item.id}><strong>{item.name}</strong>
-            <button type="button" disabled={pending !== null}
-              aria-label={`${added ? "Retirer" : "Ajouter"} ${item.name} ${added ? "de" : "à"} Direct`}
-              onClick={() => added ? onRemove(item.id) : onAdd(item.id)}>{added ? "Retirer" : "Ajouter"}</button>
-          </li>;
-        })}</ul>
-      </section>}
+      {result && !result.channels.length && <p role="status">Aucune chaîne trouvée.</p>}
       <ul className={styles.channelList}>{result?.channels.map((item, index) => {
         const added = selected.has(item.id);
         return <Fragment key={item.id}>
@@ -105,11 +96,14 @@ export function ChannelLibrary({ saved, configured, pending, error, onAdd, onRem
             && <li className={styles.countryLabel}><h3 className={styles.countryHeading}>{countryName(item.country)}</h3></li>}
           <li><div><strong>{item.name}</strong><small>
           {[countryName(item.country), item.group, item.direct === "unsupported" ? "Direct incompatible" : ""].filter(Boolean).join(" · ")}
-        </small></div>
+        </small>{captionLabels[item.id] && <small>{captionLabels[item.id]}</small>}</div>
+          <div className={styles.libraryActions}>
+          <button type="button" disabled={pending !== null}
+            aria-label={`Aperçu de ${item.name}`} onClick={() => onPreview(item.id,item.name)}>Aperçu</button>
           <button type="button" disabled={pending !== null || (!added && item.direct === "unsupported")}
             aria-label={`${added ? "Retirer" : "Ajouter"} ${item.name} ${added ? "de" : "à"} Direct`}
             onClick={() => added ? onRemove(item.id) : onAdd(item.id)}>{added ? "Retirer" : "Ajouter"}</button>
-          </li>
+          </div></li>
         </Fragment>;
       })}</ul>
       {(page > 0 || result?.more) && <div className={styles.libraryPages}>

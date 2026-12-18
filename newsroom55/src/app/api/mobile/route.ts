@@ -3,6 +3,10 @@ import { boot } from "@/lib/boot";
 import { getDb } from "@/lib/database";
 import { mobileChannelCondition, mobileSnapshot } from "@/lib/mobile-snapshot";
 import { requireAdmin } from "@/lib/security/auth";
+import { rateLimit } from "@/lib/security/rate-limit";
+import { inspectCaptionCompatibility } from "@/lib/video/caption-compatibility.mjs";
+import { probeCandidate, publicCatalogAsset } from "@/lib/video/catalog-probe.mjs";
+import { storedDirect } from "@/lib/video/direct-catalog-state.mjs";
 import { mobileCatalog, prepareCatalogChannel } from "@/lib/video/remote-catalog.mjs";
 import { describePublicChannel, type ChannelDescriptorRow } from "@/lib/video/public-descriptor";
 
@@ -32,6 +36,18 @@ export async function POST(req: NextRequest) {
   }
   await boot();
   const db = getDb();
+  if (data?.intent === "inspect-captions") {
+    if (!rateLimit("mobile:captions:" + auth.username, 12, 60_000)) {
+      return NextResponse.json({ status: "unverified" }, { status: 429, headers });
+    }
+    const row = db.prepare(`SELECT id, name, adapter, stream_ref, stream_referrer, catalog_source, tvg_id, is_default, status
+      FROM tv_channels c WHERE id = ? AND ${mobileChannelCondition}`).get(id) as ChannelDescriptorRow | undefined;
+    if (!row || row.adapter !== "hls") return NextResponse.json({ status: "unverified" }, { headers });
+    const verified = storedDirect(db, row);
+    const source = verified ? publicCatalogAsset(verified.url) : probeCandidate(row.stream_ref ?? "", row.stream_referrer);
+    if (!source) return NextResponse.json({ status: "unverified" }, { headers });
+    return NextResponse.json(await inspectCaptionCompatibility(source, verified?.origins ?? []), { headers });
+  }
   const outcome = await prepareCatalogChannel(db, id);
   if (outcome !== "ready") {
     return NextResponse.json({ error: outcome === "busy" ? "Vérification en cours. Réessaie dans quelques secondes."
