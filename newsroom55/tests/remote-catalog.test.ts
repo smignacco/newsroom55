@@ -1,7 +1,7 @@
 import { storedDirect } from "../src/lib/video/direct-catalog-state.mjs";
 import Database from "better-sqlite3";
 import { expect, it } from "vitest";
-import { searchCatalog, readyCatalogChannel, prepareCatalogChannel } from "../src/lib/video/remote-catalog.mjs";
+import { searchCatalog, mobileCatalog, readyCatalogChannel, prepareCatalogChannel } from "../src/lib/video/remote-catalog.mjs";
 
 it("finds unenabled current catalogue channels without exposing URLs or returning retired/private sources", async () => {
   const db = new Database(":memory:");
@@ -63,5 +63,34 @@ it("verifies a new catalogue stream on demand without prior enablement, and reus
   expect(await prepareCatalogChannel(db, 8, probe)).toBe("missing");
   expect(readyCatalogChannel(db, 7)).toBe(false);
   expect(checks).toBe(2);
+  db.close();
+});
+
+it("filters the mobile catalogue by region, paginates, and leaves the existing Remote unchanged", () => {
+  const db = new Database(":memory:");
+  db.exec(`CREATE TABLE tv_channels (id, name, adapter, stream_ref, stream_referrer, group_title,
+    catalog_source, tvg_id, enabled, status);
+    CREATE TABLE iptv_playlists (name, playlist_key);
+    CREATE TABLE settings (key PRIMARY KEY, value);
+    INSERT INTO iptv_playlists VALUES ('Canada', 'ca.m3u');
+  `);
+  const add = db.prepare("INSERT INTO tv_channels VALUES (?, ?, 'hls', 'https://media.example.com/live.m3u8', NULL, 'Nouvelles', ?, ?, 0, ?)");
+  for (let i = 1; i <= 41; i += 1) add.run(i, `Actualités ${i}`, "iptv-org:ca.m3u", null, "waiting");
+  add.run(42, "France 24", "iptv-org:fr_news.m3u", null, "waiting");
+  add.run(43, "BBC", "iptv-org:int.m3u", "BBC.uk", "waiting");
+  add.run(44, "Pays inconnu", "iptv-org:int.m3u", null, "waiting");
+  add.run(45, "Retired", "iptv-org:us.m3u", null, "catalog-removed");
+  const page = mobileCatalog(db, "", "CA", 0, true);
+  expect(page.countries?.sort()).toEqual(["CA", "FR", "UK", "unknown"]);
+  expect(page.channels).toHaveLength(40);
+  expect(page.more).toBe(true);
+  const second = mobileCatalog(db, "", "CA", 1);
+  expect(second.channels).toHaveLength(1);
+  expect(second.more).toBe(false);
+  expect(page.channels.some((c: {id:number}) => c.id === second.channels[0].id)).toBe(false);
+  expect(mobileCatalog(db, "France", "FR", 0).channels[0]).toMatchObject({ id: 42, country: "FR" });
+  expect(mobileCatalog(db, "", "unknown", 0).channels.map((c: {id:number}) => c.id)).toEqual([44]);
+  expect(JSON.stringify(page)).not.toContain(".m3u8");
+  expect(searchCatalog(db, "France").channels[0]).not.toHaveProperty("country");
   db.close();
 });

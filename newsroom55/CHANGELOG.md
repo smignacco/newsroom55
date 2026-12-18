@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 1.0.0-ha.51
+
+- Agrandit la mosaïque mobile : séparateurs fins, commandes superposées et disposition adaptée à l’orientation, sans recadrer les nouvelles.
+
+- Conserve le choix audio quand on change de chaîne ou de case sur mobile, avec un seul flux audible.
+- Ajoute un onglet Chaînes : recherche, filtre par pays et sélection personnelle pour Direct, sans modifier les écrans partagés.
+
 ## 1.0.0-ha.50
 
 - Optimise la vue mobile en portrait et en paysage et intègre les commandes de lecture dans une seule barre.

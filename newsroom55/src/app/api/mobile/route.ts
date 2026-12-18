@@ -3,7 +3,7 @@ import { boot } from "@/lib/boot";
 import { getDb } from "@/lib/database";
 import { mobileChannelCondition, mobileSnapshot } from "@/lib/mobile-snapshot";
 import { requireAdmin } from "@/lib/security/auth";
-import { prepareCatalogChannel } from "@/lib/video/remote-catalog.mjs";
+import { mobileCatalog, prepareCatalogChannel } from "@/lib/video/remote-catalog.mjs";
 import { describePublicChannel, type ChannelDescriptorRow } from "@/lib/video/public-descriptor";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,11 @@ export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req);
   if (!auth.ok) return auth.response;
   await boot();
+  const params = req.nextUrl.searchParams;
+  if (params.has("catalog")) return NextResponse.json(
+    mobileCatalog(getDb(), params.get("q"), params.get("country"), Number(params.get("page")), params.has("countries")),
+    { headers },
+  );
   return NextResponse.json(mobileSnapshot(), { headers });
 }
 

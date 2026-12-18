@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { HlsPlayer, type PlaybackState } from "@/components/newsroom/HlsPlayer";
 import { EditorialTimeline } from "@/components/newsroom/EditorialTimeline";
 import { LiveGridMark, LiveGridWordmark } from "@/components/brand/LiveGridBrand";
-import { CatalogPicker, type CatalogChoice } from "@/components/remote/CatalogPicker";
+import { ChannelLibrary } from "./ChannelLibrary";
+import { encodeFavorites, FAVORITES_KEY, restoreFavorites } from "@/lib/video/mobile-favorites";
 import { RemoteControl } from "@/components/remote/RemoteControl";
 import type { MobileSnapshot } from "@/lib/mobile-snapshot";
 import type { NewsStory } from "@/lib/news/aggregator";
@@ -14,9 +15,10 @@ import type { PublicChannel } from "@/lib/video/player";
 import { formatNewsTime } from "@/lib/time";
 import styles from "./mobile.module.css";
 
-type View = "live" | "news" | "screens";
+type View = "live" | "channels" | "news" | "screens";
 const VIEWS = [
   ["live", "Direct", "M3 5h18v14H3z M10 9l5 3-5 3z"],
+  ["channels", "Chaînes", "M4 5h16 M4 12h16 M4 19h16 M8 3v4 M15 10v4 M10 17v4"],
   ["news", "Actualités", "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5"],
   ["screens", "Écrans", "M3 4h18v13H3z M8 21h8 M12 17v4"],
 ] as const;
@@ -65,15 +67,20 @@ function PersonalPlayer({ channel, running, muted, captions, slot }: {
 }) {
   const [status, setStatus] = useState<{ state: PlaybackState; detail: string }>({ state: "loading", detail: "" });
   const [retry, setRetry] = useState(0);
+  const player = useRef<HTMLDivElement>(null);
   const onState = useCallback((state: PlaybackState, detail = "") => setStatus({ state, detail }), []);
   const active = Boolean(channel && running);
-  const description = !channel ? "Choisis une chaîne" : !active ? "Lecture arrêtée" : status.state === "error" ? "Signal indisponible" : "Connexion…";
-  return <div className={styles.player} data-slot={slot} data-playing={active && status.state === "playing"}>
+  const gesture = status.state === "blocked";
+  const description = gesture ? "Lecture en attente" : !channel ? "Choisis une chaîne" : !active ? "Lecture arrêtée" : status.state === "error" ? "Signal indisponible" : "Connexion…";
+  return <div ref={player} className={styles.player} data-slot={slot} data-playing={active && status.state === "playing"}>
     {active && channel && <HlsPlayer key={retry} channel={channel} personal muted={muted} captions={captions}
       concurrentStreams={4} startDelayMs={slot * 180} onState={onState} />}
     {(!active || status.state !== "playing") && <div className={styles.videoPlaceholder} role="status">
       <strong>{description}</strong>
       {status.detail && active && <span title={status.detail}>{status.detail}</span>}
+      {active && gesture && <button type="button" onClick={() => {
+        void player.current?.querySelector("video")?.play().catch(() => {});
+      }}>{muted ? "Lancer la lecture" : "Lancer avec le son"}</button>}
       {active && status.state === "error" && <button type="button" onClick={() => setRetry(i => i + 1)}>Réessayer</button>}
     </div>}
   </div>;
@@ -107,7 +114,8 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   ]);
   const [count, setCount] = useState<Count>(1);
   const [selected, setSelected] = useState(0);
-  const [audioSlot, setAudioSlot] = useState<number | null>(null);
+  const [soundOn, setSoundOn] = useState(false);
+  const [favorites, setFavorites] = useState<PublicChannel[] | null>(null);
   const [captionMode, setCaptionMode] = useState<CaptionMode>("auto");
   const channel = slots[selected];
   const [isPlaying, setPlaying] = useState(true);
@@ -117,7 +125,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   const [focused, setFocused] = useState<number | null>(null);
   const backToGrid = useRef<HTMLButtonElement>(null);
   const focusTrigger = useRef<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<number | null>(null);
   const [catalogError, setCatalogError] = useState("");
   const [offline, setOffline] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -125,7 +133,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   const mosaic = useRef<HTMLDivElement>(null);
   const manualSelection = useRef(false);
   const expire = useCallback(() => setExpired(true), []);
-  const visibleChannels = data.channels.filter(c => c.directAvailable);
+  const visibleChannels = favorites ?? data.channels.filter(c => c.directAvailable);
   const topics = [...new Set(data.stories.map(s => s.category))];
   const selection = category ? data.stories.filter(s => s.category === category) : data.stories;
   const priority = !category || data.priority?.category === category ? data.priority : null;
@@ -152,7 +160,6 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   useEffect(() => {
     const check = () => {
       setVisibility(!document.hidden);
-      if (document.hidden) setAudioSlot(null);
     };
     check();
     document.addEventListener("visibilitychange", check);
@@ -178,11 +185,24 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
 
   useEffect(() => {
     let saved: string | null = null;
+    let custom: PublicChannel[] | null = null;
     try {
       const captions = localStorage.getItem(CAPTIONS_KEY);
       if (captions === "on" || captions === "off") queueMicrotask(() => setCaptionMode(captions));
       saved = localStorage.getItem(RECENT_KEY);
+      custom = restoreFavorites(localStorage.getItem(FAVORITES_KEY));
     } catch {}
+    if (custom !== null) {
+      const list = custom;
+      const first = list.find(c => c.id === Number(saved)) ?? list[0] ?? null;
+      queueMicrotask(() => {
+        if (!manualSelection.current) {
+          setFavorites(list);
+          setSlots(current => [first, ...current.slice(1)]);
+        }
+      });
+      return;
+    }
     if (!saved) return;
     const request = new AbortController();
     void fetch("/api/mobile", {
@@ -200,30 +220,44 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   function select(next: PublicChannel) {
     manualSelection.current = true;
     setSlots(current => current.map((item, index) => index === selected ? next : item));
-    if (audioSlot === selected) setAudioSlot(null);
     setPlaying(true);
     setCatalog(false);
     if (selected === 0) { try { localStorage.setItem(RECENT_KEY, String(next.id)); } catch {} }
   }
-  async function selectCatalog(choice: CatalogChoice) {
-    setBusy(true); setCatalogError("");
+  function saveFavorites(next: PublicChannel[]) {
+    manualSelection.current = true;
+    setFavorites(next);
+    try { localStorage.setItem(FAVORITES_KEY, encodeFavorites(next)); } catch {}
+  }
+  async function addFavorite(id: number) {
+    if (pending !== null || visibleChannels.some(c => c.id === id)) return;
+    const configured = data.channels.find(c => c.id === id && c.directAvailable);
+    if (configured) {
+      setCatalogError("");
+      saveFavorites([...visibleChannels, configured]);
+      return;
+    }
+    setPending(id); setCatalogError("");
     try {
       const res = await fetch("/api/mobile", {
         method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf },
-        body: JSON.stringify({ id: choice.id }),
+        body: JSON.stringify({ id }),
       });
       const response = await res.json();
       if (res.status === 401) expire();
-      if (!res.ok || !response.channel) throw Error(response.error || "La chaîne n’a pas pu être chargée.");
-      select(response.channel);
-      content.current?.scrollTo(0, 0);
-    } catch (e) { setCatalogError(e instanceof Error ? e.message : "La chaîne n’a pas pu être chargée."); }
-    finally { setBusy(false); }
+      if (!res.ok || !response.channel) throw Error(response.error || "La chaîne n’a pas pu être ajoutée.");
+      saveFavorites([...visibleChannels, response.channel]);
+    } catch (e) { setCatalogError(e instanceof Error ? e.message : "La chaîne n’a pas pu être ajoutée."); }
+    finally { setPending(null); }
+  }
+  function removeFavorite(id: number) {
+    setCatalogError("");
+    saveFavorites(visibleChannels.filter(c => c.id !== id));
   }
   function show(next: View) {
     setView(next);
     setArticle(null);
-    if (next !== "live") { setAudioSlot(null); setFocused(null); setSettings(false); setCatalog(false); }
+    if (next !== "live") { setFocused(null); setSettings(false); setCatalog(false); }
     content.current?.scrollTo(0, 0);
   }
   function resize(next: Count) {
@@ -231,7 +265,6 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
     manualSelection.current = true;
     setCount(next);
     setSelected(i => i < next ? i : 0);
-    setAudioSlot(i => i !== null && i < next ? i : null);
     setCatalog(false);
     setSlots(current => {
       const result = [...current];
@@ -244,21 +277,27 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   function selectedVideo() {
     return mosaic.current?.querySelector<HTMLVideoElement>(`[data-slot="${selected}"] video`);
   }
-  function toggleSound() {
-    const video = selectedVideo();
-    if (!video) return;
-    const next = audioSlot === selected ? null : selected;
-    // Apply under the tap gesture for Safari. Only one player is ever unmuted.
-    for (const item of mosaic.current?.querySelectorAll("video") ?? []) {
-      item.muted = item !== video || next === null;
+  function applySound(enabled: boolean, slot: number) {
+    // Apply to mounted players within the tap for iOS; mute the old player first.
+    const players = mosaic.current?.querySelectorAll("video") ?? [];
+    const target = enabled ? mosaic.current?.querySelector<HTMLVideoElement>(`[data-slot="${slot}"] video`) : null;
+    for (const player of players) if (player !== target) player.muted = true;
+    if (target) {
+      target.muted = false;
+      if (target.paused && target.readyState > 0) void target.play().catch(() => {});
     }
-    if (next !== null) void video.play().catch(() => {});
-    setAudioSlot(next);
+  }
+  function toggleSound() {
+    applySound(!soundOn, selected);
+    setSoundOn(!soundOn);
+  }
+  function chooseSlot(slot: number) {
+    applySound(soundOn, slot);
+    setSelected(slot);
   }
   function immersive(slot: number) {
     focusTrigger.current = slot;
-    setSelected(slot);
-    if (audioSlot !== slot) setAudioSlot(null);
+    chooseSlot(slot);
     setFocused(slot);
   }
   function leaveImmersive() {
@@ -275,8 +314,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
     } catch { /* The edge-to-edge player stays visible when native fullscreen is unavailable. */ }
   }
   function openCatalog(slot: number) {
-    setSelected(slot);
-    setCatalogError("");
+    chooseSlot(slot);
     setCatalog(true);
   }
   function moveChannel(direction: number) {
@@ -287,8 +325,20 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
   }
   const immersiveMode = view === "live" && focused !== null;
   const recent = (data.priority ? [data.priority, ...data.stories.filter(story => story.id !== data.priority?.id)] : data.stories).slice(0, 5);
-  const hasDigest = !immersiveMode && count !== 2 && recent.length > 0;
-  return <main className={styles.shell} data-view={view} data-immersive={immersiveMode}>
+  const multi = view === "live" && count > 1 && !immersiveMode;
+  const hasDigest = !immersiveMode && recent.length > 0;
+  const digest = hasDigest ? <aside className={styles.digest} aria-label="Actualités récentes">
+    <div><h3>À suivre</h3><button type="button" onClick={() => show("news")}>Tout voir <Icon name="next" /></button></div>
+    <ol>{recent.map((story, i) => <li key={story.id}>
+      <button type="button" onClick={() => { show("news"); setArticle(story); }}>
+        <span className={i === 0 && story.priority !== "NORMAL" ? styles.digestPriority : undefined}>
+          {i === 0 && story.priority !== "NORMAL" ? "À la une" : formatNewsTime(story.published_at, data.timezone)}
+        </span>
+        <strong>{story.title}</strong>
+      </button>
+    </li>)}</ol>
+  </aside> : null;
+  return <main className={styles.shell} data-view={view} data-immersive={immersiveMode} data-multi={multi} data-offline={offline}>
     {!immersiveMode && <header className={styles.header}>
       <LiveGridMark className={styles.mark} />
       <h1><LiveGridWordmark /></h1>
@@ -296,12 +346,12 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
     </header>}
     <div className={styles.content} ref={content} data-live={view === "live"}>
       {expired && <p className={styles.message} role="status">Session expirée. <a href={view === "screens" ? "/admin/login?next=/remote" : "/admin/login?next=/mobile"}>Se reconnecter</a></p>}
-      {view === "live" && <section aria-labelledby="mobile-direct-title" className={styles.direct} data-digest={hasDigest}>
+      {view === "live" && <section aria-labelledby="mobile-direct-title" className={styles.direct} data-digest={hasDigest && !multi}>
         {!immersiveMode && <div className={styles.directBar}>
           <h2 id="mobile-direct-title"><i />Direct</h2>
           <div className={styles.count} role="group" aria-label="Nombre de flux">
             {COUNTS.map(n => <button key={n} type="button" aria-pressed={count === n}
-              aria-label={n === 1 ? "1 flux" : `${n} flux`} disabled={busy} onClick={() => resize(n)}>{n}</button>)}
+              aria-label={n === 1 ? "1 flux" : `${n} flux`} onClick={() => resize(n)}>{n}</button>)}
           </div>
         </div>}
         {immersiveMode && <div className={styles.focusBar}>
@@ -310,61 +360,49 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
           <button type="button" aria-label="Plein écran natif" title="Plein écran natif"
             disabled={!channel || !isPlaying || expired} onClick={nativeFullScreen}><Icon name="expand" /></button>
         </div>}
-        <div className={styles.mosaic} data-count={count} data-focus={immersiveMode} ref={mosaic}>
-          {slots.slice(0, count).map((item, i) => <div className={styles.tile} key={i}
-            hidden={immersiveMode && focused !== i} data-selected={selected === i}>
-            <PersonalPlayer key={item?.id ?? "empty"} channel={item}
-              running={isPlaying && visibility && !expired && (!immersiveMode || focused === i)}
-              slot={i} muted={audioSlot !== i} captions={captionsEnabled(captionMode, audioSlot !== i)} />
-            {!immersiveMode && <div className={styles.tileBar}>
-              <button type="button" aria-pressed={selected === i} disabled={busy}
-                aria-label={`Case ${i + 1} : ${item?.name || "Choisir une chaîne"}`}
-                onClick={() => item ? setSelected(i) : openCatalog(i)}>
-                {count > 1 && <b>{i + 1}</b>}<span>{item?.name || "Choisir une chaîne"}</span>
-                {audioSlot === i && <small aria-label="Son actif">♪</small>}
-              </button>
-              <button type="button" aria-label={`Plein écran : ${item?.name || `flux ${i + 1}`}`}
-                data-expand={i} disabled={!item || expired} onClick={() => immersive(i)}><Icon name="expand" /></button>
-            </div>}
-          </div>)}
+        <div className={styles.stage} data-mobile-stage>
+          <div className={styles.mosaic} data-mobile-mosaic data-count={count} data-focus={immersiveMode} ref={mosaic}>
+            {slots.slice(0, count).map((item, i) => <div className={styles.tile} key={i}
+              hidden={immersiveMode && focused !== i} data-selected={selected === i}>
+              <PersonalPlayer channel={item}
+                running={isPlaying && visibility && !expired && (!immersiveMode || focused === i)}
+                slot={i} muted={!soundOn || selected !== i} captions={captionsEnabled(captionMode, !soundOn || selected !== i)} />
+              {!immersiveMode && <div className={styles.tileBar}>
+                <button type="button" aria-pressed={selected === i}
+                  aria-label={`Case ${i + 1} : ${item?.name || "Choisir une chaîne"}`}
+                  onClick={() => item ? chooseSlot(i) : openCatalog(i)}>
+                  {count > 1 && <b>{i + 1}</b>}<span>{item?.name || "Choisir une chaîne"}</span>
+                  {soundOn && selected === i && <small aria-label="Son actif">♪</small>}
+                </button>
+                <button type="button" aria-label={`Plein écran : ${item?.name || `flux ${i + 1}`}`}
+                  data-expand={i} disabled={!item || expired} onClick={() => immersive(i)}><Icon name="expand" /></button>
+              </div>}
+            </div>)}
+          </div>
+          {multi && digest}
         </div>
-        {hasDigest && <aside className={styles.digest} aria-label="Actualités récentes">
-          <div><h3>À suivre</h3><button type="button" onClick={() => show("news")}>Tout voir <Icon name="next" /></button></div>
-          <ol>{recent.map((story, i) => <li key={story.id}>
-            <button type="button" onClick={() => { show("news"); setArticle(story); }}>
-              <span className={i === 0 && story.priority !== "NORMAL" ? styles.digestPriority : undefined}>
-                {i === 0 && story.priority !== "NORMAL" ? "À la une" : formatNewsTime(story.published_at, data.timezone)}
-              </span>
-              <strong>{story.title}</strong>
-            </button>
-          </li>)}</ol>
-        </aside>}
+        {!multi && digest}
         <div className={styles.dock} aria-label="Commandes du flux sélectionné">
-          <button type="button" disabled={busy || !visibleChannels.length} onClick={() => moveChannel(-1)} aria-label="Chaîne précédente"><Icon name="previous" /></button>
-          <button type="button" className={styles.channelButton} disabled={busy || expired}
+          <button type="button" disabled={!visibleChannels.length || expired} onClick={() => moveChannel(-1)} aria-label="Chaîne précédente"><Icon name="previous" /></button>
+          <button type="button" className={styles.channelButton} disabled={expired}
             onClick={() => openCatalog(selected)} aria-label="Catalogue" aria-expanded={catalog}>
             <Icon name="search" /><span>{count > 1 && !immersiveMode ? `Chaîne ${selected + 1}` : "Chaînes"}</span>
           </button>
-          <button type="button" disabled={busy || !visibleChannels.length} onClick={() => moveChannel(1)} aria-label="Chaîne suivante"><Icon name="next" /></button>
-          <button type="button" disabled={!isPlaying || !channel || expired} aria-pressed={audioSlot === selected}
-            aria-label={audioSlot === selected ? "Couper le son" : "Activer le son"} onClick={toggleSound}>
-            <Icon name={audioSlot === selected ? "sound" : "mute"} />
+          <button type="button" disabled={!visibleChannels.length || expired} onClick={() => moveChannel(1)} aria-label="Chaîne suivante"><Icon name="next" /></button>
+          <button type="button" disabled={!isPlaying || !channel || expired} aria-pressed={soundOn}
+            aria-label={soundOn ? "Couper le son" : "Activer le son"} onClick={toggleSound}>
+            <Icon name={soundOn ? "sound" : "mute"} />
           </button>
           <button type="button" aria-label="Réglages de lecture" aria-expanded={settings} onClick={() => setSettings(true)}><Icon name="settings" /></button>
         </div>
         {catalog && <Sheet label={count === 1 ? "Choisir une chaîne" : `Choisir une chaîne · case ${selected + 1}`} onClose={() => setCatalog(false)}>
-          {visibleChannels.length > 0 && <label className={styles.field}>Chaînes configurées
-            <select disabled={busy} value={visibleChannels.some(c => c.id === channel?.id) ? channel?.id : ""} onChange={e => {
-              const next = visibleChannels.find(c => c.id === Number(e.target.value));
-              if (next) select(next);
-            }}>
-              <option value="" disabled>Choisir…</option>
-              {visibleChannels.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>}
-          <CatalogPicker slot={selected} disabled={busy || expired} error={catalogError} onClose={() => setCatalog(false)}
-            onSelect={choice => void selectCatalog(choice)} hideClose />
-          {busy && <p role="status">Vérification du flux…</p>}
+          {visibleChannels.length ? <ul className={styles.channelList}>
+            {visibleChannels.map(c => <li key={c.id}>
+              <button type="button" className={styles.directChoice} aria-pressed={c.id === channel?.id}
+                disabled={expired} onClick={() => select(c)}>{c.name}</button>
+            </li>)}
+          </ul> : <p>Ta sélection est vide.</p>}
+          <button type="button" className={styles.secondary} onClick={() => show("channels")}>Gérer mes chaînes</button>
         </Sheet>}
         {settings && <Sheet label="Réglages de lecture" onClose={() => setSettings(false)}>
           <label className={styles.field}>Sous-titres<select value={captionMode} onChange={e => {
@@ -376,12 +414,13 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
           </select></label>
           <p className={styles.note}>Les sous-titres dépendent du diffuseur.</p>
           <button className={styles.secondary} type="button" disabled={!slots.slice(0, count).some(Boolean)} onClick={() => {
-            if (isPlaying) setAudioSlot(null);
             setPlaying(p => !p);
             setSettings(false);
           }}>{isPlaying ? "Arrêter la lecture" : "Reprendre la lecture"}</button>
         </Sheet>}
       </section>}
+      {view === "channels" && !expired && <ChannelLibrary saved={visibleChannels} configured={data.channels.filter(c => c.directAvailable)} pending={pending} error={catalogError}
+        onAdd={id => void addFavorite(id)} onRemove={removeFavorite} onExpire={expire} />}
       {view === "news" && <section className={styles.news} aria-labelledby="mobile-news-title">
         <div className={styles.newsHeader}><h2 id="mobile-news-title">Actualités</h2>
           <label className={styles.newsFilter}><span className={styles.sr}>Filtrer les actualités</span>

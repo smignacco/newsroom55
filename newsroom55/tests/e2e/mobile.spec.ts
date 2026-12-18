@@ -16,15 +16,12 @@ test("the iPhone can switch between news, a personal stream, and screen controls
   const username = process.env.ADMIN_USERNAME;
   const password = process.env.ADMIN_PASSWORD;
   test.skip(!username || !password, "Requires a local test account");
+  const login = await page.request.post("/api/auth/login", { data: { username, password } });
+  expect(login.ok()).toBe(true);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/mobile");
-    if (page.url().includes("/admin/login")) {
-      await page.getByLabel("Nom d’utilisateur").fill(username!);
-      await page.getByLabel("Mot de passe").fill(password!);
-      await page.getByRole("button", { name: "Se connecter" }).click();
-    }
-    await expect(page).toHaveURL(/\/mobile$/);
+    await expect(page).toHaveURL(url => url.pathname === "/mobile");
     const nav = page.getByRole("navigation", { name: "Navigation LiveGrid" });
     await nav.getByRole("button", { name: "Actualités" }).click();
     await expect(page.getByRole("heading", { name: "Actualités", exact: true })).toBeVisible();
@@ -58,5 +55,120 @@ test("the iPhone can switch between news, a personal stream, and screen controls
     await expect(page).toHaveURL(/\/mobile\?vue=ecrans$/);
     await expect(nav.getByRole("button", { name: "Écrans" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("button", { name: "Ski Garceau", exact: true })).toBeVisible();
+  }
+});
+
+test("mobile saves a channel by country and keeps one audible selection across switches", async ({ page }) => {
+  const username = process.env.ADMIN_USERNAME;
+  const password = process.env.ADMIN_PASSWORD;
+  test.skip(!username || !password, "Requires a local test account");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixtures = [
+    { id: 998701, name: "Test Canada", group: "Nouvelles", country: "CA", direct: "ready" },
+    { id: 998702, name: "Test France", group: "Nouvelles", country: "FR", direct: "ready" },
+  ];
+  await page.route("**/api/mobile?**", async route => {
+    const url = new URL(route.request().url());
+    const country = url.searchParams.get("country");
+    const q = url.searchParams.get("q") ?? "";
+    await route.fulfill({ json: { countries: ["CA", "FR"], more: false,
+      channels: fixtures.filter(c => (!country || c.country === country) && c.name.toLowerCase().includes(q.toLowerCase())) } });
+  });
+  await page.route("**/api/mobile", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    const item = fixtures.find(c => c.id === route.request().postDataJSON().id);
+    if (!item) return route.continue();
+    await route.fulfill({ json: { channel: { id: item.id, name: item.name, adapter: "hls", directAvailable: true, configured: true } } });
+  });
+  // Keep this state regression independent of external IPTV/CDNs.
+  await page.route("**/api/video/channels/*?view=mobile", route => route.fulfill({ status: 409 }));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("libraryInitialized")) {
+      sessionStorage.setItem("libraryInitialized", "1");
+      localStorage.setItem("livegrid-mobile-favorites-v1", "[]");
+    }
+  });
+  const login = await page.request.post("/api/auth/login", { data: { username, password } });
+  expect(login.ok()).toBe(true);
+  await page.goto("/mobile");
+  await expect(page).toHaveURL(url => url.pathname === "/mobile");
+  const nav = page.getByRole("navigation", { name: "Navigation LiveGrid" });
+  await nav.getByRole("button", { name: "Chaînes", exact: true }).click();
+  await page.getByLabel("Pays", { exact: true }).selectOption("CA");
+  await page.getByRole("button", { name: "Ajouter Test Canada à Direct" }).click();
+  await expect(page.getByRole("button", { name: "Retirer Test Canada de Direct" })).toBeVisible();
+  await page.getByLabel("Pays", { exact: true }).selectOption("FR");
+  await page.getByLabel("Recherche", { exact: true }).fill("France");
+  await page.getByRole("button", { name: "Ajouter Test France à Direct" }).click();
+  await page.getByRole("button", { name: "Ma sélection" }).click();
+  await expect(page.getByRole("button", { name: "Retirer Test France de Direct" })).toBeVisible();
+  await nav.getByRole("button", { name: "Direct" }).click();
+  await page.getByRole("button", { name: "Catalogue" }).click();
+  await page.getByRole("button", { name: "Test Canada", exact: true }).click();
+  const canada = page.getByLabel("Flux vidéo Test Canada");
+  await expect(canada).toHaveJSProperty("muted", true);
+  await page.getByRole("button", { name: "Activer le son" }).click();
+  await expect(canada).toHaveJSProperty("muted", false);
+  await canada.evaluate(el => el.setAttribute("data-original-player", "yes"));
+  await page.getByRole("button", { name: "Chaîne suivante" }).click();
+  const france = page.getByLabel("Flux vidéo Test France");
+  await expect(france).toHaveAttribute("data-original-player", "yes");
+  await expect(france).toHaveJSProperty("muted", false);
+  await page.getByRole("button", { name: "Couper le son" }).click();
+  await page.getByRole("button", { name: "Chaîne précédente" }).click();
+  await expect(canada).toHaveJSProperty("muted", true);
+  await page.getByRole("button", { name: "2 flux" }).click();
+  await page.getByRole("button", { name: "Activer le son" }).click();
+  await page.getByRole("button", { name: "Case 2 : Test France" }).click();
+  await expect(canada).toHaveJSProperty("muted", true);
+  await expect(france).toHaveJSProperty("muted", false);
+  await page.reload();
+  await nav.getByRole("button", { name: "Chaînes", exact: true }).click();
+  await page.getByRole("button", { name: "Ma sélection" }).click();
+  await expect(page.getByRole("button", { name: "Retirer Test France de Direct" })).toBeVisible();
+  await page.getByRole("button", { name: "Retirer Test France de Direct" }).click();
+  await nav.getByRole("button", { name: "Direct" }).click();
+  await page.getByRole("button", { name: "Catalogue" }).click();
+  await expect(page.getByRole("button", { name: "Test France", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Test Canada", exact: true })).toBeVisible();
+});
+
+test("mobile multiview fits full video frames with two-pixel gaps in both orientations", async ({ page }) => {
+  const username = process.env.ADMIN_USERNAME;
+  const password = process.env.ADMIN_PASSWORD;
+  test.skip(!username || !password, "Requires a local test account");
+  const login = await page.request.post("/api/auth/login", { data: { username, password } });
+  expect(login.ok()).toBe(true);
+  await page.goto("/mobile");
+  const mosaic = page.locator("[data-mobile-mosaic]");
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    for (const n of [2, 3, 4]) {
+      await page.getByRole("button", { name: `${n} flux`, exact: true }).click();
+      await expect(mosaic.locator("[data-slot]")).toHaveCount(n);
+      const layout = await mosaic.evaluate(el => {
+        const measure = (node: Element) => {
+          const { x, y, width, height, right, bottom } = node.getBoundingClientRect();
+          return { x, y, width, height, right, bottom };
+        };
+        return {
+          mosaic: measure(el), stage: measure(el.parentElement!),
+          gap: getComputedStyle(el).gap,
+          tiles: Array.from(el.querySelectorAll("[data-slot]")).map(measure),
+          fits: Array.from(el.querySelectorAll("video")).map(v => getComputedStyle(v).objectFit),
+        };
+      });
+      expect(layout.gap).toBe("2px");
+      expect(layout.mosaic.bottom).toBeLessThanOrEqual(layout.stage.bottom + 1);
+      expect(layout.mosaic.right).toBeLessThanOrEqual(layout.stage.right + 1);
+      expect(layout.tiles.every(t => Math.abs(t.width / t.height - 16 / 9) < .065)).toBe(true);
+      expect(layout.fits.every(fit => fit === "contain")).toBe(true);
+      if (viewport.width > viewport.height) {
+        expect(layout.tiles[1].x - layout.tiles[0].right).toBeCloseTo(2, 0);
+      } else {
+        expect(layout.tiles[1].y - layout.tiles[0].bottom).toBeCloseTo(2, 0);
+      }
+      await expect(page.getByRole("button", { name: "Réglages de lecture" })).toBeInViewport();
+    }
   }
 });

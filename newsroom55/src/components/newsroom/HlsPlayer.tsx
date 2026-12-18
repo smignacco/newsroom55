@@ -7,7 +7,7 @@ import type { PublicChannel } from "@/lib/video/player";
 import { hlsBufferProfile } from "@/lib/video/buffer-profile";
 import { HLS_HEALTH_CHECK_MS, hlsReconnectDelay, trackHlsProgress } from "@/lib/video/reconnect";
 
-export type PlaybackState = "idle" | "loading" | "playing" | "error";
+export type PlaybackState = "idle" | "loading" | "playing" | "error" | "blocked";
 
 export function HlsPlayer({
   channel,
@@ -113,7 +113,9 @@ export function HlsPlayer({
           if (!active) return;
           if (error instanceof Error && error.name === "NotAllowedError") {
             blocked = true;
-            onState("error", "Lecture automatique bloquée. Touchez l’écran pour autoriser la lecture.");
+            onState(personal ? "blocked" : "error", personal
+              ? "Le navigateur demande un appui pour lancer la lecture."
+              : "Lecture automatique bloquée. Touchez l’écran pour autoriser la lecture.");
           } else if (!(error instanceof Error && error.name === "AbortError")) {
             retry();
           }
