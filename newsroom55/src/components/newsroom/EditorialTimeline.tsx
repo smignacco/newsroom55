@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { buildNewsTimeline, canPinPublishedStory } from "@/lib/news/timeline";
 import { formatNewsTime } from "@/lib/time";
 
@@ -9,8 +9,8 @@ type Headline = {
   priority: "NORMAL" | "IMPORTANT" | "BREAKING";
 };
 
-export function EditorialTimeline<T extends Headline>({stories, priority, timezone, onOpen, empty, now, showSources = false}: {
-  stories: T[]; priority?: T | null; timezone: string; onOpen?: (story: T) => void; empty: string; now: number; showSources?: boolean;
+export function EditorialTimeline<T extends Headline>({stories, priority, timezone, onOpen, empty, now, showSources = false, beforeChronology}: {
+  stories: T[]; priority?: T | null; timezone: string; onOpen?: (story: T) => void; empty: string; now: number; showSources?: boolean; beforeChronology?: ReactNode;
 }) {
   const priorityStory = priority && priority.priority !== "NORMAL"
     && canPinPublishedStory(priority.published_at, now) ? priority : null;
@@ -39,6 +39,7 @@ export function EditorialTimeline<T extends Headline>({stories, priority, timezo
       {onOpen ? <button type="button" onClick={() => onOpen(priorityStory)}>{priorityStory.title}</button> : <strong>{priorityStory.title}</strong>}
       <small>{priorityStory.source}</small>
     </div>}
+    {beforeChronology}
     <h3 className="lg-timeline-title">Les plus récentes</h3>
     <div className="nr-headlines lg-timeline" tabIndex={0} role="region" aria-label="Fil chronologique des nouvelles">
       {groups.length === 0 && undated.length === 0 && <p className="nr-empty-news">{empty}</p>}

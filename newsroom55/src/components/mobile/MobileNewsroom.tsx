@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { HlsPlayer, type PlaybackState } from "@/components/newsroom/HlsPlayer";
 import { EditorialTimeline } from "@/components/newsroom/EditorialTimeline";
 import { LiveGridMark, LiveGridWordmark } from "@/components/brand/LiveGridBrand";
+import { BriefingPreview } from "./BriefingPreview";
 import { ChannelLibrary } from "./ChannelLibrary";
 import { encodeFavorites, FAVORITES_KEY, restoreFavorites } from "@/lib/video/mobile-favorites";
 import { RemoteControl } from "@/components/remote/RemoteControl";
@@ -216,7 +217,7 @@ function Article({ article, onClose }: { article: NewsStory; onClose: () => void
   </dialog>;
 }
 
-export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: string; initial: MobileSnapshot; initialView?: View }) {
+export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPreview = false }: { csrf: string; initial: MobileSnapshot; initialView?: View; briefingPreview?: boolean }) {
   const [data, setData] = useState(initial);
   const [view, setView] = useState<View>(initialView);
   const [category, setCategory] = useState("");
@@ -477,7 +478,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
       {offline && <span className={styles.mode} role="status">Hors ligne</span>}
     </header>}
     <div className={styles.content} ref={content} data-live={view === "live"}>
-      {expired && <p className={styles.message} role="status">Session expirée. <a href={view === "screens" ? "/admin/login?next=/remote" : "/admin/login?next=/mobile"}>Se reconnecter</a></p>}
+      {expired && <p className={styles.message} role="status">Session expirée. <a href={view === "screens" ? "/admin/login?next=/remote" : briefingPreview ? "/admin/login?next=%2Fmobile%3Fprototype%3Dbulletin" : "/admin/login?next=/mobile"}>Se reconnecter</a></p>}
       {view === "live" && <section aria-labelledby="mobile-direct-title" className={styles.direct} data-digest={hasDigest && !multi}>
         {!immersiveMode && <div className={styles.directBar}>
           <h2 id="mobile-direct-title"><i />Direct</h2>
@@ -566,11 +567,12 @@ export function MobileNewsroom({ csrf, initial, initialView = "live" }: { csrf: 
         <div className={styles.newsHeader}><h2 id="mobile-news-title">Actualités</h2>
           <label className={styles.newsFilter}><span className={styles.sr}>Filtrer les actualités</span>
             <select value={category} onChange={e => setCategory(e.target.value)}>
-              {["", ...topics].map(t => <option key={t} value={t}>{t || "Toutes les rubriques"}</option>)}
+              {["", ...topics].map(t => <option key={t} value={t}>{t || "Rubriques"}</option>)}
             </select>
           </label>
         </div>
         <EditorialTimeline stories={selection} priority={priority} timezone={data.timezone} now={data.now}
+          beforeChronology={briefingPreview && !expired ? <BriefingPreview now={initial.now} timezone={data.timezone} /> : undefined}
           onOpen={setArticle} empty="Aucune nouvelle dans cette catégorie." showSources />
         {article && <Article article={article} onClose={() => setArticle(null)} />}
       </section>}

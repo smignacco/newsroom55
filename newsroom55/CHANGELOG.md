@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.0.0-ha.53
+
+- Démo privée du bulletin mobile à `/mobile?prototype=bulletin` après connexion. Modes L’essentiel et Bonnes nouvelles, avec exemples fictifs et voix française locale lorsqu’elle est disponible.
+- La vue habituelle, les écrans partagés et la collecte restent inchangés. Aucun service IA n’est activé.
+
 ## 1.0.0-ha.52
 
 - Vérifie à la demande les pistes WebVTT séparées des chaînes, sans lancer la vidéo ni appeler l’IA.

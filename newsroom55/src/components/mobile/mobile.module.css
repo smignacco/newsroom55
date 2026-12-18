@@ -85,7 +85,7 @@
 .news :global(.nr-headlines) { overflow: visible; flex: none; }
 .news :global(.lg-priority) { padding: .6rem; margin-block: .3rem; }
 .news :global(.lg-priority button) { padding: .3rem 0; min-height: 44px; font-size: 17px; }
-.news :global(.lg-story button) { min-height: 48px; grid-template-columns: 2.65rem minmax(0,1fr); padding: .42rem .3rem; }
+.news :global(.lg-story button) { min-height: 48px; grid-template-columns: 3.1rem minmax(0,1fr); column-gap: .35rem; padding: .42rem .3rem; }
 .news :global(.lg-story-title) { display: block; font-size: .94rem; line-height: 1.29; }
 .news :global(.lg-story-copy small) { display: block; color: var(--quiet); font-size: .71rem; margin-top: .13rem; }
 .sectionIntro p { margin: 0; color: var(--quiet); font-size: .76rem; }
