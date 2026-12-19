@@ -299,3 +299,21 @@
 .previewActions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
 .captionCheck { display: grid; justify-items: start; gap: .45rem; margin-top: .7rem; padding-top: .65rem; border-top: 1px solid var(--line); }
 .captionCheck strong { font-size: .95rem; }
+
+/* Personal live tiles: media stays in place when controls fade. */
+.touchSurface { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr); }
+.touchSurface[data-reorder="true"] { touch-action: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.mosaic .tile { position: relative; grid-template-rows: minmax(0,1fr); }
+.mosaic .tileBar { position: absolute; inset: 0 0 auto; z-index: 1; }
+.shell[data-multi="true"] .touchSurface { width: 100%; height: 100%; }
+.mosaic[data-chrome="false"] .tile:has(.touchSurface [data-playing="true"]) .tileBar:not(:has(:focus-visible)) {
+  opacity: 0; pointer-events: none;
+}
+.mosaic[data-chrome="false"] .tile:has(.touchSurface [data-playing="true"]) .tileBar:not(:has(:focus-visible)) button { pointer-events: none; }
+.tileBar { transition: opacity .16s ease; }
+.tile[data-drag-source="true"] .touchSurface { opacity: .63; cursor: grabbing; }
+.mosaic .tile[data-drag-target="true"]::after {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; content: "";
+  box-shadow: inset 0 0 0 3px var(--accent); background: rgba(145,233,251,.12);
+}
+@media (prefers-reduced-motion: reduce) { .tileBar { transition: none; } }

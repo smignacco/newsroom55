@@ -7,6 +7,7 @@ import { EditorialTimeline } from "@/components/newsroom/EditorialTimeline";
 import { LiveGridMark, LiveGridWordmark } from "@/components/brand/LiveGridBrand";
 import { BriefingPreview } from "./BriefingPreview";
 import { ChannelLibrary } from "./ChannelLibrary";
+import { useMosaicGestures } from "./useMosaicGestures";
 import { encodeFavorites, FAVORITES_KEY, restoreFavorites } from "@/lib/video/mobile-favorites";
 import { RemoteControl } from "@/components/remote/RemoteControl";
 import type { MobileSnapshot } from "@/lib/mobile-snapshot";
@@ -63,19 +64,22 @@ function httpLink(raw: string | null) {
   } catch { return null; }
 }
 
-function PersonalPlayer({ channel, running, muted, captions, slot }: {
-  channel: PublicChannel | null; running: boolean; muted: boolean; captions: boolean; slot: number;
+function PersonalPlayer({ channel, running, muted, captions, slot, order = slot, onPlaying }: {
+  channel: PublicChannel | null; running: boolean; muted: boolean; captions: boolean; slot: number; order?: number; onPlaying?: () => void;
 }) {
   const [status, setStatus] = useState<{ state: PlaybackState; detail: string }>({ state: "loading", detail: "" });
   const [retry, setRetry] = useState(0);
   const player = useRef<HTMLDivElement>(null);
-  const onState = useCallback((state: PlaybackState, detail = "") => setStatus({ state, detail }), []);
+  const onState = useCallback((state: PlaybackState, detail = "") => {
+    setStatus({ state, detail });
+    if (state === "playing") onPlaying?.();
+  }, [onPlaying]);
   const active = Boolean(channel && running);
   const gesture = status.state === "blocked";
   const description = gesture ? "Lecture en attente" : !channel ? "Choisis une chaîne" : !active ? "Lecture arrêtée" : status.state === "error" ? "Signal indisponible" : "Connexion…";
   return <div ref={player} className={styles.player} data-slot={slot} data-playing={active && status.state === "playing"}>
     {active && channel && <HlsPlayer key={retry} channel={channel} personal muted={muted} captions={captions}
-      concurrentStreams={4} startDelayMs={slot * 180} onState={onState} />}
+      concurrentStreams={4} startDelayMs={order * 180} onState={onState} />}
     {(!active || status.state !== "playing") && <div className={styles.videoPlaceholder} role="status">
       <strong>{description}</strong>
       {status.detail && active && <span title={status.detail}>{status.detail}</span>}
@@ -228,6 +232,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
   ]);
   const [count, setCount] = useState<Count>(1);
   const [selected, setSelected] = useState(0);
+  const [slotKeys, setSlotKeys] = useState([0, 1, 2, 3]);
   const [soundOn, setSoundOn] = useState(false);
   const [favorites, setFavorites] = useState<PublicChannel[] | null>(null);
   const [captionMode, setCaptionMode] = useState<CaptionMode>("auto");
@@ -250,6 +255,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
   const [expired, setExpired] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const mosaic = useRef<HTMLDivElement>(null);
+  const gestures = useMosaicGestures(mosaic, view === "live" && focused === null && !expired, count, swapSlots);
   const manualSelection = useRef(false);
   const lastRefresh = useRef(initial.now);
   const expire = useCallback(() => setExpired(true), []);
@@ -387,6 +393,8 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
     } catch {}
   }
   function show(next: View) {
+    gestures.cancel();
+    gestures.reveal();
     setPreview(null);
     setView(next);
     setArticle(null);
@@ -395,6 +403,8 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
   }
   function resize(next: Count) {
     if (next === count) return;
+    gestures.cancel();
+    gestures.reveal();
     manualSelection.current = true;
     setCount(next);
     setSelected(i => i < next ? i : 0);
@@ -420,6 +430,31 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
       if (target.paused && target.readyState > 0) void target.play().catch(() => {});
     }
   }
+  function swapSlots(a: number, b: number) {
+    if (a === b || a < 0 || b < 0 || a >= count || b >= count) return;
+    manualSelection.current = true;
+    function swap<T>(items: T[]) {
+      const next = [...items];
+      [next[a], next[b]] = [next[b], next[a]];
+      return next;
+    }
+    const nextFirst = a === 0 ? slots[b] : b === 0 ? slots[a] : slots[0];
+    if (a === 0 || b === 0) {
+      try {
+        if (nextFirst) localStorage.setItem(RECENT_KEY, String(nextFirst.id));
+        else localStorage.removeItem(RECENT_KEY);
+      } catch {}
+    }
+    setSlots(swap);
+    setSlotKeys(swap);
+    setSelected(i => i === a ? b : i === b ? a : i);
+  }
+  function listenTo(slot: number) {
+    if (!slots[slot] || !isPlaying || expired) return;
+    applySound(true, slot);
+    setSelected(slot);
+    setSoundOn(true);
+  }
   function toggleSound() {
     applySound(!soundOn, selected);
     setSoundOn(!soundOn);
@@ -429,11 +464,14 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
     setSelected(slot);
   }
   function immersive(slot: number) {
+    gestures.cancel();
+    gestures.reveal();
     focusTrigger.current = slot;
     chooseSlot(slot);
     setFocused(slot);
   }
   function leaveImmersive() {
+    gestures.reveal();
     setFocused(null);
   }
   function nativeFullScreen() {
@@ -494,16 +532,29 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
             disabled={!channel || !isPlaying || expired} onClick={nativeFullScreen}><Icon name="expand" /></button>
         </div>}
         <div className={styles.stage} data-mobile-stage>
-          <div className={styles.mosaic} data-mobile-mosaic data-count={count} data-focus={immersiveMode} ref={mosaic}>
-            {slots.slice(0, count).map((item, i) => <div className={styles.tile} key={i}
+          <div className={styles.mosaic} data-mobile-mosaic data-count={count} data-focus={immersiveMode}
+            data-chrome={gestures.chrome || !!gestures.drag} ref={mosaic}>
+            {slots.slice(0, count).map((item, i) => <div className={styles.tile} key={slotKeys[i]} data-mobile-tile={i}
+              data-drag-source={gestures.drag?.from === i} data-drag-target={gestures.drag?.to === i && gestures.drag.from !== i}
               hidden={immersiveMode && focused !== i} data-selected={selected === i}>
-              <PersonalPlayer channel={item}
-                running={isPlaying && visibility && !expired && (!immersiveMode || focused === i)}
-                slot={i} muted={!soundOn || selected !== i} captions={captionsEnabled(captionMode, !soundOn || selected !== i)} />
+              <div className={styles.touchSurface} data-reorder={!immersiveMode && !!item && count > 1 && !expired}
+                onPointerDown={e => { if (item) gestures.begin(e, i); }}
+                onPointerMove={gestures.move} onPointerUp={gestures.end}
+                onPointerCancel={gestures.cancel} onLostPointerCapture={gestures.cancel}
+                onContextMenu={e => { if (item && !immersiveMode && count > 1) e.preventDefault(); }}
+                onClick={e => {
+                  if ((e.target as Element).closest("button,a") || !gestures.canTap()) return;
+                  if (item) listenTo(i);
+                  else openCatalog(i);
+                }}>
+                <PersonalPlayer channel={item}
+                  running={isPlaying && visibility && !expired && (!immersiveMode || focused === i)}
+                  slot={i} order={slotKeys[i]} onPlaying={gestures.reveal} muted={!soundOn || selected !== i} captions={captionsEnabled(captionMode, !soundOn || selected !== i)} />
+              </div>
               {!immersiveMode && <div className={styles.tileBar}>
                 <button type="button" aria-pressed={selected === i}
                   aria-label={`Case ${i + 1} : ${item?.name || "Choisir une chaîne"}`}
-                  onClick={() => item ? chooseSlot(i) : openCatalog(i)}>
+                  onClick={() => { gestures.reveal(); if (item && isPlaying) listenTo(i); else if (item) chooseSlot(i); else openCatalog(i); }}>
                   {count > 1 && <b>{i + 1}</b>}<span>{item?.name || "Choisir une chaîne"}</span>
                   {soundOn && selected === i && <small aria-label="Son actif">♪</small>}
                 </button>
@@ -515,7 +566,7 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
           {multi && digest}
         </div>
         {!multi && digest}
-        <div className={styles.dock} aria-label="Commandes du flux sélectionné">
+        <div className={styles.dock} aria-label="Commandes du flux sélectionné" onClickCapture={gestures.reveal}>
           <button type="button" disabled={!visibleChannels.length || expired} onClick={() => moveChannel(-1)} aria-label="Chaîne précédente"><Icon name="previous" /></button>
           <button type="button" className={styles.channelButton} disabled={expired}
             onClick={() => openCatalog(selected)} aria-label="Catalogue" aria-expanded={catalog}>
@@ -546,6 +597,18 @@ export function MobileNewsroom({ csrf, initial, initialView = "live", briefingPr
             <option value="auto">Auto sans son</option><option value="on">Activés</option><option value="off">Désactivés</option>
           </select></label>
           <p className={styles.note}>Les sous-titres dépendent du diffuseur.</p>
+          {count > 1 && !immersiveMode && <>
+            <p className={styles.note}>Touche l’image pour écouter. Maintiens le doigt, puis glisse vers une autre case pour l’intervertir.</p>
+            <label className={styles.field}>Échanger la case {selected + 1} avec
+              <select value="" onChange={e => {
+                if (e.target.value !== "") { swapSlots(selected, Number(e.target.value)); setSettings(false); }
+              }}>
+                <option value="">Choisir une case</option>
+                {slots.slice(0, count).map((item, i) => i !== selected &&
+                  <option key={i} value={i}>Case {i + 1} · {item?.name ?? "Vide"}</option>)}
+              </select>
+            </label>
+          </>}
           <button className={styles.secondary} type="button" disabled={!slots.slice(0, count).some(Boolean)} onClick={() => {
             setPlaying(p => !p);
             setSettings(false);

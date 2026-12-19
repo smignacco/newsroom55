@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.0.0-ha.54
+
+- Direct mobile : un tap sur l’image active le son de ce flux uniquement.
+- Un appui prolongé permet d’intervertir deux cases en conservant la chaîne audible; les réglages offrent aussi une commande sans geste.
+- Les titres et commandes superposées se masquent après quatre secondes d’inactivité pendant la lecture, sans masquer les sous-titres.
+
 ## 1.0.0-ha.53
 
 - Démo privée du bulletin mobile à `/mobile?prototype=bulletin` après connexion. Modes L’essentiel et Bonnes nouvelles, avec exemples fictifs et voix française locale lorsqu’elle est disponible.
